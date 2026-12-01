@@ -252,4 +252,3 @@ export default function DiveProfile({
     </section>
   )
 }
-```[cite: 7, 10, 11]
