@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useActionState } from 'react'
+import { useState, useEffect, useRef, useActionState } from 'react'
 import Link from 'next/link'
 import { saveDive } from './actions'
 import { OPT, OPT_LABELS } from '@/lib/dive-schema'
@@ -220,9 +220,9 @@ const Sec = ({
   number: string
   children: React.ReactNode
 }) => (
-  <section className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] backdrop-blur-xl">
+  <section className="overflow-visible rounded-[1.6rem] border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] backdrop-blur-xl">
     <div className="flex items-start gap-4 border-b border-[var(--line)] px-5 py-5 sm:px-6">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/10 text-sm font-bold text-[var(--accent-strong)]">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[1.1rem] border border-[var(--accent)]/35 bg-[var(--accent)]/15 text-sm font-bold text-[var(--accent-strong)]">
         {number}
       </div>
       <div className="min-w-0">
@@ -247,11 +247,123 @@ const F = ({
   children: React.ReactNode
   wide?: boolean
 }) => (
-  <label className={`block min-w-0 text-sm ${wide ? 'fit-wide sm:col-span-2' : ''}`}>
+  <div className={`block min-w-0 text-sm ${wide ? 'fit-wide sm:col-span-2' : ''}`}>
     <span className="mb-2 block font-medium text-[var(--fg)]">{l}</span>
     {children}
-  </label>
+  </div>
 )
+
+function RoundedSelect({
+  name,
+  value,
+  onChange,
+  placeholder,
+  options,
+}: {
+  name: string
+  value: string
+  onChange: (val: string) => void
+  placeholder: string
+  options: { value: string; label: string }[]
+}) {
+  const [open, setOpen] = useState(false)
+  const boxRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onDocClick)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onDocClick)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [])
+
+  const selected = options.find((o) => o.value === value)
+
+  return (
+    <div ref={boxRef} className="relative">
+      <input type="hidden" name={name} value={value} />
+
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+        className={`flex w-full items-center justify-between gap-2 rounded-[1.25rem] border bg-[var(--input)] px-4 py-3 text-left text-[0.95rem] font-medium shadow-[inset_0_1px_0_var(--hl)] backdrop-blur-md transition-all duration-200 hover:border-[var(--accent-strong)]/60 ${
+          open
+            ? 'border-[var(--accent-strong)] ring-4 ring-[var(--accent)]/25'
+            : 'border-[var(--line)]'
+        }`}
+      >
+        <span className={`truncate ${selected ? 'text-[var(--fg)]' : 'text-[var(--muted)]'}`}>
+          {selected ? selected.label : placeholder}
+        </span>
+        <svg
+          className={`h-4 w-4 shrink-0 text-[var(--muted)] transition-transform duration-200 ${
+            open ? 'rotate-180 text-[var(--accent-strong)]' : ''
+          }`}
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          aria-hidden="true"
+        >
+          <path d="M5 7.5L10 12.5L15 7.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          className="absolute left-0 right-0 z-30 mt-2 max-h-60 overflow-y-auto rounded-[1.25rem] border border-[var(--line)] bg-[var(--card-solid)] p-1.5 shadow-2xl backdrop-blur-xl"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              onChange('')
+              setOpen(false)
+            }}
+            className={`flex w-full items-center rounded-[0.95rem] px-3.5 py-2.5 text-left text-sm transition ${
+              value === ''
+                ? 'bg-[var(--tint)] font-semibold text-[var(--accent-strong)]'
+                : 'text-[var(--muted)] hover:bg-[var(--tint)] hover:text-[var(--fg)]'
+            }`}
+          >
+            {placeholder}
+          </button>
+
+          {options.map((opt) => {
+            const active = opt.value === value
+            return (
+              <button
+                type="button"
+                key={opt.value}
+                onClick={() => {
+                  onChange(opt.value)
+                  setOpen(false)
+                }}
+                className={`mt-0.5 flex w-full items-center justify-between rounded-[0.95rem] px-3.5 py-2.5 text-left text-sm transition ${
+                  active
+                    ? 'bg-[var(--primary)] font-bold text-[var(--primary-fg)]'
+                    : 'text-[var(--fg)] hover:bg-[var(--tint)]'
+                }`}
+              >
+                <span className="truncate">{opt.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export default function DiveForm({
   dive,
@@ -269,9 +381,15 @@ export default function DiveForm({
 
   const [dirty, setDirty] = useState(false)
 
-  const [tm, setTm] = useState(dive?.tank_material ?? '')
-  const [tc, setTc] = useState(dive?.tank_capacity_l ?? '')
-  const [gm, setGm] = useState(dive?.gas_mix ?? '')
+  const [selects, setSelects] = useState<Record<string, string>>({
+    visibility: dive?.visibility ?? '',
+    swell: dive?.swell ?? '',
+    current: dive?.current ?? '',
+    suit_type: dive?.suit_type ?? '',
+    tank_material: dive?.tank_material ?? '',
+    tank_capacity_l: dive?.tank_capacity_l ?? '',
+    gas_mix: dive?.gas_mix ?? '',
+  })
 
   const [p1, setP1] = useState(dive?.pressure_start_bar ?? '')
   const [p2, setP2] = useState(dive?.pressure_end_bar ?? '')
@@ -288,45 +406,27 @@ export default function DiveForm({
 
   const v = (k: string) => dive?.[k] ?? ''
 
-  const sel = (
-    k: string,
-    val: string,
-    set?: (s: string) => void
-  ) => (
-    <div className="relative">
-      <select
+  const setField = (k: string, val: string) => {
+    setSelects((prev) => ({ ...prev, [k]: val }))
+    setDirty(true)
+  }
+
+  const sel = (k: string) => {
+    const options = OPT[k as keyof typeof OPT].map(([a, b]) => ({
+      value: a,
+      label: OPT_LABELS[language][k as keyof typeof OPT][a] ?? b,
+    }))
+
+    return (
+      <RoundedSelect
         name={k}
-        defaultValue={val}
-        onChange={(e) => set?.(e.target.value)}
-        className="w-full appearance-none rounded-xl border border-[var(--line)] bg-[var(--input)] px-3.5 py-2.5 pr-10 text-sm font-medium text-[var(--fg)] shadow-xs transition-all duration-150 hover:border-[var(--accent)]/60 focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25"
-      >
-        <option value="" className="bg-[var(--card-solid)] text-[var(--muted)]">
-          {t.select}
-        </option>
-        {OPT[k as keyof typeof OPT].map(([a, b]) => (
-          <option
-            key={a}
-            value={a}
-            className="bg-[var(--card-solid)] text-[var(--fg)]"
-          >
-            {OPT_LABELS[language][k as keyof typeof OPT][a] ?? b}
-          </option>
-        ))}
-      </select>
-      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[var(--muted)]">
-        <svg
-          className="h-4 w-4"
-          viewBox="0 0 20 20"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          aria-hidden="true"
-        >
-          <path d="M5 7.5L10 12.5L15 7.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </span>
-    </div>
-  )
+        value={selects[k] ?? ''}
+        onChange={(val) => setField(k, val)}
+        placeholder={t.select}
+        options={options}
+      />
+    )
+  }
 
   const otro = (k: string, show: boolean) =>
     show && (
@@ -335,7 +435,7 @@ export default function DiveForm({
           name={k}
           defaultValue={v(k)}
           placeholder={t.writeHere}
-          className="input rounded-xl"
+          className="input"
         />
       </F>
     )
@@ -361,7 +461,7 @@ export default function DiveForm({
       onSubmit={() => setDirty(false)}
       className="w-full space-y-5 pb-8"
     >
-      <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)] backdrop-blur-xl sm:p-6">
+      <div className="rounded-[1.6rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)] backdrop-blur-xl sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent-strong)]">
@@ -374,8 +474,8 @@ export default function DiveForm({
               {t.description}
             </p>
           </div>
-          <div className="flex items-center gap-2 self-start rounded-full border border-[var(--line)] px-3 py-2 text-xs text-[var(--muted)]">
-            <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
+          <div className="flex items-center gap-2 self-start rounded-full border border-[var(--line)] bg-[var(--tint)] px-3.5 py-2 text-xs font-medium text-[var(--muted)]">
+            <span className="h-2 w-2 rounded-full bg-[var(--accent-strong)]" />
             {t.newRecord}
           </div>
         </div>
@@ -384,7 +484,7 @@ export default function DiveForm({
       {state.error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300"
+          className="rounded-[1.25rem] border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300"
         >
           <p className="font-semibold">{t.saveError}</p>
           <p className="mt-1">{state.error}</p>
@@ -399,7 +499,7 @@ export default function DiveForm({
             min={1}
             placeholder={t.placeholders.automatic}
             defaultValue={v('dive_number')}
-            className="input rounded-xl"
+            className="input"
           />
         </F>
 
@@ -409,7 +509,7 @@ export default function DiveForm({
             required
             placeholder={placeholders.site}
             defaultValue={v('site')}
-            className="input rounded-xl"
+            className="input"
           />
         </F>
 
@@ -419,7 +519,7 @@ export default function DiveForm({
             type="date"
             required
             defaultValue={v('dive_date') || new Date().toISOString().slice(0, 10)}
-            className="input rounded-xl"
+            className="input"
           />
         </F>
 
@@ -428,7 +528,7 @@ export default function DiveForm({
             name="start_time"
             type="time"
             defaultValue={String(v('start_time')).slice(0, 5)}
-            className="input rounded-xl"
+            className="input"
           />
         </F>
 
@@ -441,7 +541,7 @@ export default function DiveForm({
             required
             placeholder={placeholders.max_depth_m}
             defaultValue={v('max_depth_m')}
-            className="input rounded-xl"
+            className="input"
           />
         </F>
 
@@ -453,7 +553,7 @@ export default function DiveForm({
             required
             placeholder={placeholders.duration_min}
             defaultValue={v('duration_min')}
-            className="input rounded-xl"
+            className="input"
           />
         </F>
       </Sec>
@@ -466,17 +566,17 @@ export default function DiveForm({
             step="0.1"
             placeholder={placeholders.water_temp_c}
             defaultValue={v('water_temp_c')}
-            className="input rounded-xl"
+            className="input"
           />
         </F>
 
-        <F l={t.fields.visibility}>{sel('visibility', v('visibility'))}</F>
-        <F l={t.fields.swell}>{sel('swell', v('swell'))}</F>
-        <F l={t.fields.current}>{sel('current', v('current'))}</F>
+        <F l={t.fields.visibility}>{sel('visibility')}</F>
+        <F l={t.fields.swell}>{sel('swell')}</F>
+        <F l={t.fields.current}>{sel('current')}</F>
       </Sec>
 
       <Sec number="03" t={section(2)[0]} subtitle={section(2)[1]}>
-        <F l={t.fields.suit_type}>{sel('suit_type', v('suit_type'))}</F>
+        <F l={t.fields.suit_type}>{sel('suit_type')}</F>
 
         <F l={t.fields.weight_kg}>
           <input
@@ -486,24 +586,18 @@ export default function DiveForm({
             min={0}
             placeholder={placeholders.weight_kg}
             defaultValue={v('weight_kg')}
-            className="input rounded-xl"
+            className="input"
           />
         </F>
 
-        <F l={t.fields.tank_material}>
-          {sel('tank_material', tm, setTm)}
-        </F>
-        {otro('tank_material_other', tm === 'otros')}
+        <F l={t.fields.tank_material}>{sel('tank_material')}</F>
+        {otro('tank_material_other', selects.tank_material === 'otros')}
 
-        <F l={t.fields.tank_capacity_l}>
-          {sel('tank_capacity_l', tc, setTc)}
-        </F>
-        {otro('tank_capacity_other', tc === 'otros')}
+        <F l={t.fields.tank_capacity_l}>{sel('tank_capacity_l')}</F>
+        {otro('tank_capacity_other', selects.tank_capacity_l === 'otros')}
 
-        <F l={t.fields.gas_mix}>
-          {sel('gas_mix', gm, setGm)}
-        </F>
-        {otro('gas_mix_other', gm === 'otros')}
+        <F l={t.fields.gas_mix}>{sel('gas_mix')}</F>
+        {otro('gas_mix_other', selects.gas_mix === 'otros')}
       </Sec>
 
       <Sec number="04" t={section(3)[0]} subtitle={section(3)[1]}>
@@ -515,7 +609,7 @@ export default function DiveForm({
             placeholder={placeholders.pressure_start_bar}
             value={p1}
             onChange={(e) => setP1(e.target.value)}
-            className="input rounded-xl"
+            className="input"
           />
         </F>
 
@@ -527,18 +621,18 @@ export default function DiveForm({
             placeholder={placeholders.pressure_end_bar}
             value={p2}
             onChange={(e) => setP2(e.target.value)}
-            className="input rounded-xl"
+            className="input"
           />
         </F>
 
         {p1 !== '' && p2 !== '' && Number(p2) > Number(p1) && (
-          <p className="fit-wide rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200 sm:col-span-2">
+          <p className="fit-wide rounded-[1.25rem] border border-amber-400/30 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200 sm:col-span-2">
             ⚠ {t.pressureWarning}
           </p>
         )}
 
         {p1 !== '' && p2 !== '' && Number(p1) >= Number(p2) && (
-          <div className="fit-wide rounded-xl border border-[var(--line)] bg-[var(--tint)] p-3 sm:col-span-2">
+          <div className="fit-wide rounded-[1.25rem] border border-[var(--line)] bg-[var(--tint)] p-3 sm:col-span-2">
             <p className="text-xs text-[var(--muted)]">{t.pressureConsumption}</p>
             <p className="mt-1 text-lg font-bold text-[var(--title)]">
               {Number(p1) - Number(p2)} bar
@@ -553,7 +647,7 @@ export default function DiveForm({
             name="team_leader"
             placeholder={placeholders.team_leader}
             defaultValue={v('team_leader')}
-            className="input rounded-xl"
+            className="input"
           />
         </F>
 
@@ -562,7 +656,7 @@ export default function DiveForm({
             name="buddy"
             placeholder={placeholders.buddy}
             defaultValue={v('buddy')}
-            className="input rounded-xl"
+            className="input"
           />
         </F>
 
@@ -577,7 +671,7 @@ export default function DiveForm({
               rows={3}
               placeholder={placeholder}
               defaultValue={v(k)}
-              className="input min-h-24 resize-y rounded-xl"
+              className="input min-h-24 resize-y"
             />
           </F>
         ))}
@@ -597,7 +691,7 @@ export default function DiveForm({
                   setDirty(true)
                 }}
                 aria-pressed={rating === n}
-                className={`flex h-11 w-11 items-center justify-center rounded-xl border text-sm font-semibold transition-all ${
+                className={`flex h-11 w-11 items-center justify-center rounded-[1.1rem] border text-sm font-semibold transition-all ${
                   rating !== null && n <= rating
                     ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--primary-fg)] shadow-md'
                     : 'border-[var(--line)] bg-[var(--input)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--title)]'
@@ -616,7 +710,7 @@ export default function DiveForm({
         </div>
       </Sec>
 
-      <div className="sticky bottom-3 z-10 rounded-2xl border border-[var(--line)] bg-[var(--card-solid)]/90 p-3 shadow-xl backdrop-blur-xl sm:p-4">
+      <div className="sticky bottom-3 z-10 rounded-[1.6rem] border border-[var(--line)] bg-[var(--card-solid)]/90 p-3 shadow-xl backdrop-blur-xl sm:p-4">
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Link
             href="/dives"
@@ -625,7 +719,7 @@ export default function DiveForm({
                 e.preventDefault()
               }
             }}
-            className="inline-flex items-center justify-center rounded-xl border border-[var(--line)] px-5 py-3 text-sm font-medium text-[var(--fg)] transition hover:bg-[var(--tint)]"
+            className="inline-flex items-center justify-center rounded-full border border-[var(--line)] px-5 py-3 text-sm font-medium text-[var(--fg)] transition hover:bg-[var(--tint)]"
           >
             {t.cancel}
           </Link>
