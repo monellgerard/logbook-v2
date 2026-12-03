@@ -1,10 +1,10 @@
-
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { OPT, OPT_LABELS } from '@/lib/dive-schema'
 import DeleteButton from './delete-button'
 import DiveProfile from '@/components/dive-profile'
+import DiveDetailMap from '@/components/dive-detail-map'
 import { reviewDive } from '../../admin/actions'
 
 const translations = {
@@ -346,13 +346,13 @@ export default async function Detail(props: {
           .single()
       ).data?.full_name ?? ''
 
- const lab = (k: string, v: any) => {
-  const o = (OPT as any)[k]?.find((x: string[]) => x[0] === v)
+  const lab = (k: string, v: any) => {
+    const o = (OPT as any)[k]?.find((x: string[]) => x[0] === v)
 
-  if (!o) return v
+    if (!o) return v
 
-  return (OPT_LABELS as any)[language]?.[k]?.[v] ?? o[1]
-}
+    return (OPT_LABELS as any)[language]?.[k]?.[v] ?? o[1]
+  }
 
   const renderRows = (keys: string[]) =>
     ROWS.filter(([, k]) => keys.includes(k)).map(([, key, other]) => {
@@ -650,6 +650,17 @@ export default async function Detail(props: {
             <dl className="grid gap-2 p-3 sm:grid-cols-2 sm:p-4">
               {renderRows(group.keys)}
             </dl>
+
+            {i === 0 && (
+              <div className="px-3 pb-3 sm:px-4 sm:pb-4">
+                <DiveDetailMap
+                  latitude={d.latitude}
+                  longitude={d.longitude}
+                  site={d.site}
+                  language={language}
+                />
+              </div>
+            )}
           </section>
         ))}
       </section>
