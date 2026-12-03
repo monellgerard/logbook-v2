@@ -8,8 +8,14 @@ export type DiveMapCoords = {
   label?: string
 }
 
+type TileEntry = {
+  img: HTMLImageElement
+  loadedAt: number | null
+}
+
 const TILE_SIZE = 256
-const tileStore = new Map<string, HTMLImageElement>()
+const TILE_FADE_MS = 180
+const tileStore = new Map<string, TileEntry>()
 
 function latLonToWorldPixel(lat: number, lon: number, zoom: number) {
   const clampedLat = Math.max(-85.05112878, Math.min(85.05112878, lat))
@@ -45,8 +51,13 @@ export default function DiveLocationMap({
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const containerRef = useRef<HTMLDivElement | null>(null)
 
-  const [zoom, setZoom] = useState<number>(15)
-  const [center, setCenter] = useState<{ lat: number; lon: number }>({
+  const [targetZoom, setTargetZoom] = useState<number>(15)
+  const [renderZoom, setRenderZoom] = useState<number>(15)
+  const [targetCenter, setTargetCenter] = useState<{ lat: number; lon: number }>({
+    lat: coords.lat,
+    lon: coords.lon,
+  })
+  const [renderCenter, setRenderCenter] = useState<{ lat: number; lon: number }>({
     lat: coords.lat,
     lon: coords.lon,
   })
@@ -62,10 +73,10 @@ export default function DiveLocationMap({
     lat: coords.lat,
     lon: coords.lon,
   })
-  const [, setTileTick] = useState(0)
+  const [, setAnimTick] = useState(0)
 
   useEffect(() => {
-    setCenter({ lat: coords.lat, lon: coords.lon })
+    setTargetCenter({ lat: coords.lat, lon: coords.lon })
   }, [coords.lat, coords.lon])
 
   useEffect(() => {
@@ -86,6 +97,54 @@ export default function DiveLocationMap({
     return () => observer.disconnect()
   }, [])
 
+  // Interpolación suave de centro y zoom cuando no se está arrastrando
+  useEffect(() => {
+    if (dragging) return
+    let rafId = 0
+
+    const step = () => {
+      let needsMore = false
+
+      setRenderCenter((prev) => {
+        const dLat = targetCenter.lat - prev.lat
+        const dLon = targetCenter.lon - prev.lon
+        if (Math.abs(dLat) < 1e-7 && Math.abs(dLon) < 1e-7) {
+          return prev
+        }
+        needsMore = true
+        const factor = 0.18
+        return {
+          lat: prev.lat + dLat * factor,
+          lon: prev.lon + dLon * factor,
+        }
+      })
+
+      setRenderZoom((prev) => {
+        const diff = targetZoom - prev
+        if (Math.abs(diff) < 0.005) {
+          return targetZoom
+        }
+        needsMore = true
+        return prev + diff * 0.22
+      })
+
+      const now = performance.now()
+      tileStore.forEach((entry) => {
+        if (entry.loadedAt !== null && now - entry.loadedAt < TILE_FADE_MS) {
+          needsMore = true
+        }
+      })
+
+      if (needsMore) {
+        setAnimTick((t) => (t + 1) % 1000000)
+        rafId = requestAnimationFrame(step)
+      }
+    }
+
+    rafId = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(rafId)
+  }, [dragging, targetCenter.lat, targetCenter.lon, targetZoom])
+
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -102,8 +161,9 @@ export default function DiveLocationMap({
     ctx.fillStyle = '#0f293a'
     ctx.fillRect(0, 0, size.width, size.height)
 
-    const numTiles = Math.pow(2, zoom)
-    const centerWorld = latLonToWorldPixel(center.lat, center.lon, zoom)
+    const discreteZoom = Math.round(renderZoom)
+    const numTiles = Math.pow(2, discreteZoom)
+    const centerWorld = latLonToWorldPixel(renderCenter.lat, renderCenter.lon, discreteZoom)
     const topLeftWorldX = centerWorld.x - size.width / 2
     const topLeftWorldY = centerWorld.y - size.height / 2
 
@@ -112,36 +172,46 @@ export default function DiveLocationMap({
     const startTileY = Math.max(0, Math.floor(topLeftWorldY / TILE_SIZE))
     const endTileY = Math.min(numTiles - 1, Math.floor((topLeftWorldY + size.height) / TILE_SIZE))
 
+    const now = performance.now()
+
     for (let tx = startTileX; tx <= endTileX; tx++) {
       const wrappedTx = ((tx % numTiles) + numTiles) % numTiles
       for (let ty = startTileY; ty <= endTileY; ty++) {
-        const key = `${zoom}/${wrappedTx}/${ty}`
+        const key = `${discreteZoom}/${wrappedTx}/${ty}`
         const drawX = Math.round(tx * TILE_SIZE - topLeftWorldX)
         const drawY = Math.round(ty * TILE_SIZE - topLeftWorldY)
 
-        const cached = tileStore.get(key)
-        if (cached && cached.complete && cached.naturalWidth > 0) {
-          ctx.drawImage(cached, drawX, drawY, TILE_SIZE, TILE_SIZE)
-        } else {
-          ctx.fillStyle = '#133144'
-          ctx.fillRect(drawX, drawY, TILE_SIZE, TILE_SIZE)
-          ctx.strokeStyle = 'rgba(138, 232, 220, 0.08)'
-          ctx.strokeRect(drawX, drawY, TILE_SIZE, TILE_SIZE)
+        ctx.fillStyle = '#133144'
+        ctx.fillRect(drawX, drawY, TILE_SIZE, TILE_SIZE)
+        ctx.strokeStyle = 'rgba(138, 232, 220, 0.08)'
+        ctx.strokeRect(drawX, drawY, TILE_SIZE, TILE_SIZE)
 
-          if (!cached) {
-            const img = new Image()
-            img.crossOrigin = 'anonymous'
-            img.src = `https://tile.openstreetmap.org/${zoom}/${wrappedTx}/${ty}.png`
-            img.onload = () => {
-              setTileTick((t) => t + 1)
-            }
-            tileStore.set(key, img)
+        let entry = tileStore.get(key)
+        if (!entry) {
+          const img = new Image()
+          img.crossOrigin = 'anonymous'
+          const newEntry: TileEntry = { img, loadedAt: null }
+          img.onload = () => {
+            newEntry.loadedAt = performance.now()
+            setAnimTick((t) => (t + 1) % 1000000)
           }
+          img.src = `https://tile.openstreetmap.org/${discreteZoom}/${wrappedTx}/${ty}.png`
+          tileStore.set(key, newEntry)
+          entry = newEntry
+        }
+
+        if (entry.img.complete && entry.img.naturalWidth > 0) {
+          const elapsed = entry.loadedAt !== null ? now - entry.loadedAt : TILE_FADE_MS
+          const alpha = Math.max(0, Math.min(1, elapsed / TILE_FADE_MS))
+          ctx.save()
+          ctx.globalAlpha = alpha
+          ctx.drawImage(entry.img, drawX, drawY, TILE_SIZE, TILE_SIZE)
+          ctx.restore()
         }
       }
     }
 
-    const markerWorld = latLonToWorldPixel(coords.lat, coords.lon, zoom)
+    const markerWorld = latLonToWorldPixel(coords.lat, coords.lon, discreteZoom)
     const markerX = markerWorld.x - topLeftWorldX
     const markerY = markerWorld.y - topLeftWorldY
 
@@ -178,7 +248,7 @@ export default function DiveLocationMap({
     }
 
     ctx.restore()
-  }, [center, coords.lat, coords.lon, size.height, size.width, zoom])
+  }, [renderCenter, coords.lat, coords.lon, size.height, size.width, renderZoom])
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     setMoved(false)
@@ -186,8 +256,8 @@ export default function DiveLocationMap({
     dragStartRef.current = {
       x: e.clientX,
       y: e.clientY,
-      lat: center.lat,
-      lon: center.lon,
+      lat: renderCenter.lat,
+      lon: renderCenter.lon,
     }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
@@ -202,10 +272,11 @@ export default function DiveLocationMap({
     const startWorld = latLonToWorldPixel(
       dragStartRef.current.lat,
       dragStartRef.current.lon,
-      zoom
+      targetZoom
     )
-    const nextLatLon = worldPixelToLatLon(startWorld.x - dx, startWorld.y - dy, zoom)
-    setCenter(nextLatLon)
+    const nextLatLon = worldPixelToLatLon(startWorld.x - dx, startWorld.y - dy, targetZoom)
+    setRenderCenter(nextLatLon)
+    setTargetCenter(nextLatLon)
   }
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -219,16 +290,16 @@ export default function DiveLocationMap({
       const rect = e.currentTarget.getBoundingClientRect()
       const clickX = e.clientX - rect.left
       const clickY = e.clientY - rect.top
-      const centerWorld = latLonToWorldPixel(center.lat, center.lon, zoom)
+      const centerWorld = latLonToWorldPixel(renderCenter.lat, renderCenter.lon, targetZoom)
       const worldX = centerWorld.x - rect.width / 2 + clickX
       const worldY = centerWorld.y - rect.height / 2 + clickY
-      const clickedLatLon = worldPixelToLatLon(worldX, worldY, zoom)
+      const clickedLatLon = worldPixelToLatLon(worldX, worldY, targetZoom)
       onSelectCoords(clickedLatLon.lat, clickedLatLon.lon)
     }
   }
 
   return (
-    <div>
+    <div className="transition-all duration-300 ease-out">
       <div
         ref={containerRef}
         className="relative h-60 w-full overflow-hidden select-none sm:h-64"
@@ -240,7 +311,7 @@ export default function DiveLocationMap({
           onPointerUp={handlePointerUp}
           onWheel={(e) => {
             e.preventDefault()
-            setZoom((z) => Math.max(3, Math.min(18, z + (e.deltaY < 0 ? 1 : -1))))
+            setTargetZoom((z) => Math.max(3, Math.min(18, z + (e.deltaY < 0 ? 1 : -1))))
           }}
           className={`h-full w-full touch-none ${
             dragging ? 'cursor-grabbing' : interactive ? 'cursor-crosshair' : 'cursor-grab'
@@ -251,24 +322,24 @@ export default function DiveLocationMap({
           <button
             type="button"
             aria-label="Zoom +"
-            onClick={() => setZoom((z) => Math.min(18, z + 1))}
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--card-solid)]/95 text-sm font-bold text-[var(--fg)] shadow-md hover:border-[var(--accent-strong)]"
+            onClick={() => setTargetZoom((z) => Math.min(18, z + 1))}
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--card-solid)]/95 text-sm font-bold text-[var(--fg)] shadow-md transition duration-150 hover:border-[var(--accent-strong)] active:scale-95"
           >
             +
           </button>
           <button
             type="button"
             aria-label="Zoom -"
-            onClick={() => setZoom((z) => Math.max(3, z - 1))}
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--card-solid)]/95 text-sm font-bold text-[var(--fg)] shadow-md hover:border-[var(--accent-strong)]"
+            onClick={() => setTargetZoom((z) => Math.max(3, z - 1))}
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--card-solid)]/95 text-sm font-bold text-[var(--fg)] shadow-md transition duration-150 hover:border-[var(--accent-strong)] active:scale-95"
           >
             −
           </button>
           <button
             type="button"
             aria-label="Center"
-            onClick={() => setCenter({ lat: coords.lat, lon: coords.lon })}
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--card-solid)]/95 text-xs font-bold text-[var(--fg)] shadow-md hover:border-[var(--accent-strong)]"
+            onClick={() => setTargetCenter({ lat: coords.lat, lon: coords.lon })}
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--card-solid)]/95 text-xs font-bold text-[var(--fg)] shadow-md transition duration-150 hover:border-[var(--accent-strong)] active:scale-95"
           >
             ◎
           </button>
@@ -281,7 +352,7 @@ export default function DiveLocationMap({
           href={`https://www.openstreetmap.org/?mlat=${coords.lat}&mlon=${coords.lon}#map=16/${coords.lat}/${coords.lon}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-semibold text-[var(--accent-strong)] hover:underline"
+          className="font-semibold text-[var(--accent-strong)] transition hover:underline"
         >
           {openOsmLabel} ↗
         </a>
@@ -376,7 +447,7 @@ export function DiveDetailMap({
   if (!activeCoords) return null
 
   return (
-    <div className="overflow-hidden rounded-[1.4rem] border border-[var(--line)] bg-[var(--card-solid)]/80">
+    <div className="overflow-hidden rounded-[1.4rem] border border-[var(--line)] bg-[var(--card-solid)]/80 transition-all duration-300 ease-out">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] px-4 py-3 text-xs">
         <div className="min-w-0">
           <span className="font-semibold text-[var(--accent-strong)]">{t.title}: </span>
