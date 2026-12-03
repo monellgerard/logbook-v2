@@ -245,12 +245,12 @@ const Sec = ({
   children: React.ReactNode
 }) => (
   <section
-    className={`relative overflow-visible rounded-[1.6rem] border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] backdrop-blur-xl ${
+    className={`relative overflow-visible rounded-[1.6rem] border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] backdrop-blur-xl transition-all duration-300 ease-out ${
       elevated ? 'z-30' : 'z-10'
     }`}
   >
     <div className="flex items-start gap-4 border-b border-[var(--line)] px-5 py-5 sm:px-6">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[1.1rem] border border-[var(--accent)]/35 bg-[var(--accent)]/15 text-sm font-bold text-[var(--accent-strong)]">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[1.1rem] border border-[var(--accent)]/35 bg-[var(--accent)]/15 text-sm font-bold tabular-nums text-[var(--accent-strong)] transition-colors duration-200">
         {number}
       </div>
       <div className="min-w-0">
@@ -275,7 +275,7 @@ const F = ({
   children: React.ReactNode
   wide?: boolean
 }) => (
-  <div className={`relative block min-w-0 text-sm ${wide ? 'fit-wide sm:col-span-2' : ''}`}>
+  <div className={`relative block min-w-0 text-sm transition-all duration-200 ease-out ${wide ? 'fit-wide sm:col-span-2' : ''}`}>
     <span className="mb-2 block font-medium text-[var(--fg)]">{l}</span>
     {children}
   </div>
@@ -331,7 +331,7 @@ function RoundedSelect({
         type="button"
         aria-expanded={open}
         onClick={() => setMenuOpen(!open)}
-        className={`flex w-full items-center justify-between gap-2 rounded-[1.25rem] border bg-[var(--input)] px-4 py-3 text-left text-[0.95rem] font-medium shadow-[inset_0_1px_0_var(--hl)] backdrop-blur-md transition-all duration-200 hover:border-[var(--accent-strong)]/60 ${
+        className={`flex w-full items-center justify-between gap-2 rounded-[1.25rem] border bg-[var(--input)] px-4 py-3 text-left text-[0.95rem] font-medium shadow-[inset_0_1px_0_var(--hl)] backdrop-blur-md transition-all duration-200 ease-out hover:border-[var(--accent-strong)]/60 ${
           open
             ? 'border-[var(--accent-strong)] ring-4 ring-[var(--accent)]/25'
             : 'border-[var(--line)]'
@@ -341,7 +341,7 @@ function RoundedSelect({
           {selected ? selected.label : placeholder}
         </span>
         <svg
-          className={`h-4 w-4 shrink-0 text-[var(--muted)] transition-transform duration-200 ${
+          className={`h-4 w-4 shrink-0 text-[var(--muted)] transition-transform duration-200 ease-out ${
             open ? 'rotate-180 text-[var(--accent-strong)]' : ''
           }`}
           viewBox="0 0 20 20"
@@ -357,7 +357,7 @@ function RoundedSelect({
       {open && (
         <div
           role="listbox"
-          className="absolute left-0 right-0 z-[100] mt-2 max-h-60 overflow-y-auto rounded-[1.25rem] border border-[var(--line)] bg-[var(--card-solid)] p-1.5 shadow-2xl"
+          className="animate-in fade-in slide-in-from-top-1.5 absolute left-0 right-0 z-[100] mt-2 max-h-60 overflow-y-auto rounded-[1.25rem] border border-[var(--line)] bg-[var(--card-solid)] p-1.5 shadow-2xl transition-all duration-150 ease-out"
         >
           <button
             type="button"
@@ -366,7 +366,7 @@ function RoundedSelect({
               onChange('')
               setMenuOpen(false)
             }}
-            className={`flex w-full items-center rounded-[0.95rem] px-3.5 py-2.5 text-left text-sm transition ${
+            className={`flex w-full items-center rounded-[0.95rem] px-3.5 py-2.5 text-left text-sm transition-colors duration-150 ${
               value === ''
                 ? 'bg-[var(--tint)] font-semibold text-[var(--accent-strong)]'
                 : 'text-[var(--muted)] hover:bg-[var(--tint)] hover:text-[var(--fg)]'
@@ -386,7 +386,7 @@ function RoundedSelect({
                   onChange(opt.value)
                   setMenuOpen(false)
                 }}
-                className={`mt-0.5 flex w-full items-center justify-between rounded-[0.95rem] px-3.5 py-2.5 text-left text-sm transition ${
+                className={`mt-0.5 flex w-full items-center justify-between rounded-[0.95rem] px-3.5 py-2.5 text-left text-sm transition-colors duration-150 ${
                   active
                     ? 'bg-[var(--primary)] font-bold text-[var(--primary-fg)]'
                     : 'text-[var(--fg)] hover:bg-[var(--tint)]'
@@ -562,7 +562,7 @@ export default function DiveForm({
           name={k}
           defaultValue={v(k)}
           placeholder={t.writeHere}
-          className="input"
+          className="input transition-all duration-200 ease-out"
         />
       </F>
     )
@@ -588,7 +588,7 @@ export default function DiveForm({
       onSubmit={() => setDirty(false)}
       className="w-full space-y-5 pb-8"
     >
-      <div className="rounded-[1.6rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)] backdrop-blur-xl sm:p-6">
+      <div className="rounded-[1.6rem] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)] backdrop-blur-xl transition-all duration-300 ease-out sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent-strong)]">
@@ -601,7 +601,7 @@ export default function DiveForm({
               {t.description}
             </p>
           </div>
-          <div className="flex items-center gap-2 self-start rounded-full border border-[var(--line)] bg-[var(--tint)] px-3.5 py-2 text-xs font-medium text-[var(--muted)]">
+          <div className="flex items-center gap-2 self-start rounded-full border border-[var(--line)] bg-[var(--tint)] px-3.5 py-2 text-xs font-medium text-[var(--muted)] transition-colors duration-200">
             <span className="h-2 w-2 rounded-full bg-[var(--accent-strong)]" />
             {t.newRecord}
           </div>
@@ -611,7 +611,7 @@ export default function DiveForm({
       {state.error && (
         <div
           role="alert"
-          className="rounded-[1.25rem] border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300"
+          className="rounded-[1.25rem] border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-700 transition-all duration-200 ease-out dark:text-red-300"
         >
           <p className="font-semibold">{t.saveError}</p>
           <p className="mt-1">{state.error}</p>
@@ -626,7 +626,7 @@ export default function DiveForm({
             min={1}
             placeholder={t.placeholders.automatic}
             defaultValue={v('dive_number')}
-            className="input"
+            className="input tabular-nums transition-all duration-200 ease-out"
           />
         </F>
 
@@ -648,13 +648,13 @@ export default function DiveForm({
                   setManualPin(false)
                 }
               }}
-              className="input"
+              className="input transition-all duration-200 ease-out"
             />
             <input type="hidden" name="latitude" value={coords ? String(coords.lat) : ''} />
             <input type="hidden" name="longitude" value={coords ? String(coords.lon) : ''} />
 
             {loadingGeo && (
-              <p className="mt-1.5 text-xs text-[var(--muted)]">
+              <p className="mt-1.5 text-xs text-[var(--muted)] transition-opacity duration-200">
                 {t.searchingLocation}
               </p>
             )}
@@ -662,7 +662,7 @@ export default function DiveForm({
             {showSuggestions && suggestions.length > 0 && (
               <div
                 role="listbox"
-                className="absolute left-0 right-0 z-[100] mt-2 max-h-60 overflow-y-auto rounded-[1.25rem] border border-[var(--line)] bg-[var(--card-solid)] p-1.5 shadow-2xl"
+                className="animate-in fade-in slide-in-from-top-1.5 absolute left-0 right-0 z-[100] mt-2 max-h-60 overflow-y-auto rounded-[1.25rem] border border-[var(--line)] bg-[var(--card-solid)] p-1.5 shadow-2xl transition-all duration-150 ease-out"
               >
                 {suggestions.map((item, idx) => (
                   <button
@@ -681,10 +681,10 @@ export default function DiveForm({
                       setShowSuggestions(false)
                       setDirty(true)
                     }}
-                    className="flex w-full flex-col items-start rounded-[0.95rem] px-3.5 py-2.5 text-left text-sm text-[var(--fg)] transition hover:bg-[var(--tint)]"
+                    className="flex w-full flex-col items-start rounded-[0.95rem] px-3.5 py-2.5 text-left text-sm text-[var(--fg)] transition-colors duration-150 hover:bg-[var(--tint)]"
                   >
                     <span className="line-clamp-2 font-medium">{item.display_name}</span>
-                    <span className="mt-0.5 text-xs text-[var(--muted)]">
+                    <span className="mt-0.5 font-mono text-xs tabular-nums text-[var(--muted)]">
                       {Number(item.lat).toFixed(4)}, {Number(item.lon).toFixed(4)}
                     </span>
                   </button>
@@ -695,14 +695,14 @@ export default function DiveForm({
         </F>
 
         {coords && (
-          <div className="fit-wide overflow-hidden rounded-[1.4rem] border border-[var(--line)] bg-[var(--card-solid)]/80 sm:col-span-2">
+          <div className="fit-wide overflow-hidden rounded-[1.4rem] border border-[var(--line)] bg-[var(--card-solid)]/80 shadow-sm transition-all duration-300 ease-out sm:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] px-4 py-3 text-xs">
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <span className="font-semibold text-[var(--accent-strong)]">
                   {t.locationFound}:{' '}
                 </span>
                 <span className="text-[var(--fg)]">{coords.label || site}</span>
-                <span className="ml-2 font-mono text-[var(--muted)]">
+                <span className="ml-2 font-mono tabular-nums text-[var(--muted)]">
                   ({coords.lat.toFixed(6)}, {coords.lon.toFixed(6)})
                 </span>
               </div>
@@ -713,7 +713,7 @@ export default function DiveForm({
                   setManualPin(false)
                   setSuggestions([])
                 }}
-                className="text-[var(--muted)] hover:text-[var(--fg)]"
+                className="shrink-0 text-[var(--muted)] transition-colors duration-150 hover:text-[var(--fg)]"
               >
                 {t.clearLocation}
               </button>
@@ -743,7 +743,7 @@ export default function DiveForm({
             type="date"
             required
             defaultValue={v('dive_date') || new Date().toISOString().slice(0, 10)}
-            className="input"
+            className="input tabular-nums transition-all duration-200 ease-out"
           />
         </F>
 
@@ -752,7 +752,7 @@ export default function DiveForm({
             name="start_time"
             type="time"
             defaultValue={String(v('start_time')).slice(0, 5)}
-            className="input"
+            className="input tabular-nums transition-all duration-200 ease-out"
           />
         </F>
 
@@ -765,7 +765,7 @@ export default function DiveForm({
             required
             placeholder={placeholders.max_depth_m}
             defaultValue={v('max_depth_m')}
-            className="input"
+            className="input tabular-nums transition-all duration-200 ease-out"
           />
         </F>
 
@@ -777,7 +777,7 @@ export default function DiveForm({
             required
             placeholder={placeholders.duration_min}
             defaultValue={v('duration_min')}
-            className="input"
+            className="input tabular-nums transition-all duration-200 ease-out"
           />
         </F>
       </Sec>
@@ -790,7 +790,7 @@ export default function DiveForm({
             step="0.1"
             placeholder={placeholders.water_temp_c}
             defaultValue={v('water_temp_c')}
-            className="input"
+            className="input tabular-nums transition-all duration-200 ease-out"
           />
         </F>
 
@@ -810,7 +810,7 @@ export default function DiveForm({
             min={0}
             placeholder={placeholders.weight_kg}
             defaultValue={v('weight_kg')}
-            className="input"
+            className="input tabular-nums transition-all duration-200 ease-out"
           />
         </F>
 
@@ -833,7 +833,7 @@ export default function DiveForm({
             placeholder={placeholders.pressure_start_bar}
             value={p1}
             onChange={(e) => setP1(e.target.value)}
-            className="input"
+            className="input tabular-nums transition-all duration-200 ease-out"
           />
         </F>
 
@@ -845,20 +845,20 @@ export default function DiveForm({
             placeholder={placeholders.pressure_end_bar}
             value={p2}
             onChange={(e) => setP2(e.target.value)}
-            className="input"
+            className="input tabular-nums transition-all duration-200 ease-out"
           />
         </F>
 
         {p1 !== '' && p2 !== '' && Number(p2) > Number(p1) && (
-          <p className="fit-wide rounded-[1.25rem] border border-amber-400/30 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200 sm:col-span-2">
+          <p className="fit-wide rounded-[1.25rem] border border-amber-400/30 bg-amber-500/10 p-3 text-sm text-amber-800 transition-all duration-200 ease-out dark:text-amber-200 sm:col-span-2">
             ⚠ {t.pressureWarning}
           </p>
         )}
 
         {p1 !== '' && p2 !== '' && Number(p1) >= Number(p2) && (
-          <div className="fit-wide rounded-[1.25rem] border border-[var(--line)] bg-[var(--tint)] p-3 sm:col-span-2">
+          <div className="fit-wide rounded-[1.25rem] border border-[var(--line)] bg-[var(--tint)] p-3 transition-all duration-200 ease-out sm:col-span-2">
             <p className="text-xs text-[var(--muted)]">{t.pressureConsumption}</p>
-            <p className="mt-1 text-lg font-bold text-[var(--title)]">
+            <p className="mt-1 text-lg font-bold tabular-nums text-[var(--title)]">
               {Number(p1) - Number(p2)} bar
             </p>
           </div>
@@ -871,7 +871,7 @@ export default function DiveForm({
             name="team_leader"
             placeholder={placeholders.team_leader}
             defaultValue={v('team_leader')}
-            className="input"
+            className="input transition-all duration-200 ease-out"
           />
         </F>
 
@@ -880,7 +880,7 @@ export default function DiveForm({
             name="buddy"
             placeholder={placeholders.buddy}
             defaultValue={v('buddy')}
-            className="input"
+            className="input transition-all duration-200 ease-out"
           />
         </F>
 
@@ -895,7 +895,7 @@ export default function DiveForm({
               rows={3}
               placeholder={placeholder}
               defaultValue={v(k)}
-              className="input min-h-24 resize-y"
+              className="input min-h-24 resize-y transition-all duration-200 ease-out"
             />
           </F>
         ))}
@@ -915,7 +915,7 @@ export default function DiveForm({
                   setDirty(true)
                 }}
                 aria-pressed={rating === n}
-                className={`flex h-11 w-11 items-center justify-center rounded-[1.1rem] border text-sm font-semibold transition-all ${
+                className={`flex h-11 w-11 items-center justify-center rounded-[1.1rem] border text-sm font-semibold tabular-nums transition-all duration-150 ease-out active:scale-95 ${
                   rating !== null && n <= rating
                     ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--primary-fg)] shadow-md'
                     : 'border-[var(--line)] bg-[var(--input)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--title)]'
@@ -926,7 +926,7 @@ export default function DiveForm({
             ))}
           </div>
 
-          <p className="mt-3 text-xs text-[var(--muted)]">
+          <p className="mt-3 text-xs tabular-nums text-[var(--muted)] transition-opacity duration-200">
             {rating === null
               ? t.ratingSelect
               : `${t.ratingChosen}: ${rating}/10. ${t.ratingRemove}`}
@@ -934,7 +934,7 @@ export default function DiveForm({
         </div>
       </Sec>
 
-      <div className="sticky bottom-3 z-20 rounded-[1.6rem] border border-[var(--line)] bg-[var(--card-solid)]/90 p-3 shadow-xl backdrop-blur-xl sm:p-4">
+      <div className="sticky bottom-3 z-20 rounded-[1.6rem] border border-[var(--line)] bg-[var(--card-solid)]/90 p-3 shadow-xl backdrop-blur-xl transition-all duration-200 ease-out sm:p-4">
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Link
             href="/dives"
@@ -943,7 +943,7 @@ export default function DiveForm({
                 e.preventDefault()
               }
             }}
-            className="inline-flex items-center justify-center rounded-full border border-[var(--line)] px-5 py-3 text-sm font-medium text-[var(--fg)] transition hover:bg-[var(--tint)]"
+            className="inline-flex items-center justify-center rounded-full border border-[var(--line)] px-5 py-3 text-sm font-medium text-[var(--fg)] transition-all duration-150 ease-out hover:bg-[var(--tint)] active:scale-[0.99]"
           >
             {t.cancel}
           </Link>
@@ -951,7 +951,7 @@ export default function DiveForm({
           <button
             type="submit"
             disabled={pending}
-            className="btn inline-flex items-center justify-center gap-2 px-6 py-3 disabled:cursor-not-allowed disabled:opacity-60"
+            className="btn inline-flex items-center justify-center gap-2 px-6 py-3 transition-all duration-150 ease-out active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {pending ? t.saving : t.save}
             {!pending && <span aria-hidden="true">→</span>}
