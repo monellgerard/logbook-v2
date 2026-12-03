@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { OPT, OPT_LABELS } from '@/lib/dive-schema'
 import DeleteButton from './delete-button'
 import DiveProfile from '@/components/dive-profile'
-import DiveDetailMap from '@/components/dive-detail-map'
+import { DiveDetailMap } from '@/components/dive-location-map'
 import { reviewDive } from '../../admin/actions'
 
 const translations = {
