@@ -1,4 +1,3 @@
-
 'use client'
 
 import { useState, useEffect, useActionState } from 'react'
@@ -294,19 +293,39 @@ export default function DiveForm({
     val: string,
     set?: (s: string) => void
   ) => (
-    <select
-      name={k}
-      defaultValue={val}
-      onChange={(e) => set?.(e.target.value)}
-      className="input"
-    >
-      <option value="">{t.select}</option>
-   {OPT[k as keyof typeof OPT].map(([a, b]) => (
-  <option key={a} value={a}>
-    {OPT_LABELS[language][k as keyof typeof OPT][a] ?? b}
-  </option>
-))}
-    </select>
+    <div className="relative">
+      <select
+        name={k}
+        defaultValue={val}
+        onChange={(e) => set?.(e.target.value)}
+        className="w-full appearance-none rounded-xl border border-[var(--line)] bg-[var(--input)] px-3.5 py-2.5 pr-10 text-sm font-medium text-[var(--fg)] shadow-xs transition-all duration-150 hover:border-[var(--accent)]/60 focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25"
+      >
+        <option value="" className="bg-[var(--card-solid)] text-[var(--muted)]">
+          {t.select}
+        </option>
+        {OPT[k as keyof typeof OPT].map(([a, b]) => (
+          <option
+            key={a}
+            value={a}
+            className="bg-[var(--card-solid)] text-[var(--fg)]"
+          >
+            {OPT_LABELS[language][k as keyof typeof OPT][a] ?? b}
+          </option>
+        ))}
+      </select>
+      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[var(--muted)]">
+        <svg
+          className="h-4 w-4"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
+          <path d="M5 7.5L10 12.5L15 7.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+    </div>
   )
 
   const otro = (k: string, show: boolean) =>
@@ -316,7 +335,7 @@ export default function DiveForm({
           name={k}
           defaultValue={v(k)}
           placeholder={t.writeHere}
-          className="input"
+          className="input rounded-xl"
         />
       </F>
     )
@@ -380,7 +399,7 @@ export default function DiveForm({
             min={1}
             placeholder={t.placeholders.automatic}
             defaultValue={v('dive_number')}
-            className="input"
+            className="input rounded-xl"
           />
         </F>
 
@@ -390,7 +409,7 @@ export default function DiveForm({
             required
             placeholder={placeholders.site}
             defaultValue={v('site')}
-            className="input"
+            className="input rounded-xl"
           />
         </F>
 
@@ -400,7 +419,7 @@ export default function DiveForm({
             type="date"
             required
             defaultValue={v('dive_date') || new Date().toISOString().slice(0, 10)}
-            className="input"
+            className="input rounded-xl"
           />
         </F>
 
@@ -409,7 +428,7 @@ export default function DiveForm({
             name="start_time"
             type="time"
             defaultValue={String(v('start_time')).slice(0, 5)}
-            className="input"
+            className="input rounded-xl"
           />
         </F>
 
@@ -422,7 +441,7 @@ export default function DiveForm({
             required
             placeholder={placeholders.max_depth_m}
             defaultValue={v('max_depth_m')}
-            className="input"
+            className="input rounded-xl"
           />
         </F>
 
@@ -434,7 +453,7 @@ export default function DiveForm({
             required
             placeholder={placeholders.duration_min}
             defaultValue={v('duration_min')}
-            className="input"
+            className="input rounded-xl"
           />
         </F>
       </Sec>
@@ -447,7 +466,7 @@ export default function DiveForm({
             step="0.1"
             placeholder={placeholders.water_temp_c}
             defaultValue={v('water_temp_c')}
-            className="input"
+            className="input rounded-xl"
           />
         </F>
 
@@ -467,7 +486,7 @@ export default function DiveForm({
             min={0}
             placeholder={placeholders.weight_kg}
             defaultValue={v('weight_kg')}
-            className="input"
+            className="input rounded-xl"
           />
         </F>
 
@@ -496,7 +515,7 @@ export default function DiveForm({
             placeholder={placeholders.pressure_start_bar}
             value={p1}
             onChange={(e) => setP1(e.target.value)}
-            className="input"
+            className="input rounded-xl"
           />
         </F>
 
@@ -508,7 +527,7 @@ export default function DiveForm({
             placeholder={placeholders.pressure_end_bar}
             value={p2}
             onChange={(e) => setP2(e.target.value)}
-            className="input"
+            className="input rounded-xl"
           />
         </F>
 
@@ -534,7 +553,7 @@ export default function DiveForm({
             name="team_leader"
             placeholder={placeholders.team_leader}
             defaultValue={v('team_leader')}
-            className="input"
+            className="input rounded-xl"
           />
         </F>
 
@@ -543,7 +562,7 @@ export default function DiveForm({
             name="buddy"
             placeholder={placeholders.buddy}
             defaultValue={v('buddy')}
-            className="input"
+            className="input rounded-xl"
           />
         </F>
 
@@ -558,7 +577,7 @@ export default function DiveForm({
               rows={3}
               placeholder={placeholder}
               defaultValue={v(k)}
-              className="input min-h-24 resize-y"
+              className="input min-h-24 resize-y rounded-xl"
             />
           </F>
         ))}
