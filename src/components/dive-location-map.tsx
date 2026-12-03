@@ -154,7 +154,7 @@ export default function DiveLocationMap({
     ctx.save()
     ctx.scale(dpr, dpr)
     ctx.clearRect(0, 0, size.width, size.height)
-    ctx.fillStyle = '#0f293a'
+    ctx.fillStyle = '#0c2230'
     ctx.fillRect(0, 0, size.width, size.height)
 
     const numTiles = Math.pow(2, zoom)
@@ -176,9 +176,9 @@ export default function DiveLocationMap({
         const drawX = Math.round(tx * TILE_SIZE - topLeftWorldX)
         const drawY = Math.round(ty * TILE_SIZE - topLeftWorldY)
 
-        ctx.fillStyle = '#133144'
+        ctx.fillStyle = '#112c3d'
         ctx.fillRect(drawX, drawY, TILE_SIZE, TILE_SIZE)
-        ctx.strokeStyle = 'rgba(138, 232, 220, 0.08)'
+        ctx.strokeStyle = 'rgba(138, 232, 220, 0.06)'
         ctx.strokeRect(drawX, drawY, TILE_SIZE, TILE_SIZE)
 
         let entry = tileStore.get(key)
@@ -211,25 +211,53 @@ export default function DiveLocationMap({
     const markerY = markerWorld.y - topLeftWorldY
 
     if (
-      markerX >= -40 &&
-      markerX <= size.width + 40 &&
-      markerY >= -40 &&
-      markerY <= size.height + 40
+      markerX >= -48 &&
+      markerX <= size.width + 48 &&
+      markerY >= -48 &&
+      markerY <= size.height + 48
     ) {
+      ctx.save()
+
+      // Halo suave en el suelo
       ctx.beginPath()
-      ctx.arc(markerX, markerY, 18, 0, Math.PI * 2)
-      ctx.fillStyle = 'rgba(13, 140, 129, 0.22)'
+      ctx.arc(markerX, markerY, 22, 0, Math.PI * 2)
+      ctx.fillStyle = 'rgba(13, 140, 129, 0.16)'
       ctx.fill()
 
       ctx.beginPath()
-      ctx.moveTo(markerX, markerY)
-      ctx.lineTo(markerX, markerY - 22)
-      ctx.strokeStyle = '#0d8c81'
-      ctx.lineWidth = 3
+      ctx.arc(markerX, markerY, 9, 0, Math.PI * 2)
+      ctx.fillStyle = 'rgba(13, 140, 129, 0.30)'
+      ctx.fill()
+
+      // Punto exacto de anclaje
+      ctx.beginPath()
+      ctx.arc(markerX, markerY, 3.2, 0, Math.PI * 2)
+      ctx.fillStyle = '#096960'
+      ctx.fill()
+      ctx.lineWidth = 1.5
+      ctx.strokeStyle = '#ffffff'
+      ctx.stroke()
+
+      // Tallo del pin con contorno de contraste
+      ctx.beginPath()
+      ctx.moveTo(markerX, markerY - 3)
+      ctx.lineTo(markerX, markerY - 23)
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)'
+      ctx.lineWidth = 5
+      ctx.lineCap = 'round'
       ctx.stroke()
 
       ctx.beginPath()
-      ctx.arc(markerX, markerY - 26, 9, 0, Math.PI * 2)
+      ctx.moveTo(markerX, markerY - 3)
+      ctx.lineTo(markerX, markerY - 23)
+      ctx.strokeStyle = '#0d8c81'
+      ctx.lineWidth = 3
+      ctx.lineCap = 'round'
+      ctx.stroke()
+
+      // Cabeza del pin
+      ctx.beginPath()
+      ctx.arc(markerX, markerY - 27, 9.5, 0, Math.PI * 2)
       ctx.fillStyle = '#0d8c81'
       ctx.fill()
       ctx.lineWidth = 2.5
@@ -237,9 +265,11 @@ export default function DiveLocationMap({
       ctx.stroke()
 
       ctx.beginPath()
-      ctx.arc(markerX, markerY - 26, 3.2, 0, Math.PI * 2)
+      ctx.arc(markerX, markerY - 27, 3.3, 0, Math.PI * 2)
       ctx.fillStyle = '#ffffff'
       ctx.fill()
+
+      ctx.restore()
     }
 
     ctx.restore()
@@ -318,12 +348,12 @@ export default function DiveLocationMap({
           }`}
         />
 
-        <div className="absolute right-3 top-3 flex flex-col gap-1.5">
+        <div className="absolute right-3 top-3 flex flex-col divide-y divide-[var(--line)] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--card-solid)]/95 shadow-lg backdrop-blur-md">
           <button
             type="button"
             aria-label="Zoom +"
             onClick={() => setZoom((z) => Math.min(18, z + 1))}
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--card-solid)]/95 text-sm font-bold text-[var(--fg)] shadow-md transition duration-150 hover:border-[var(--accent-strong)] active:scale-95"
+            className="flex h-8 w-8 items-center justify-center text-sm font-bold text-[var(--fg)] transition duration-150 hover:bg-[var(--tint)] hover:text-[var(--accent-strong)] active:scale-95"
           >
             +
           </button>
@@ -331,7 +361,7 @@ export default function DiveLocationMap({
             type="button"
             aria-label="Zoom -"
             onClick={() => setZoom((z) => Math.max(3, z - 1))}
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--card-solid)]/95 text-sm font-bold text-[var(--fg)] shadow-md transition duration-150 hover:border-[var(--accent-strong)] active:scale-95"
+            className="flex h-8 w-8 items-center justify-center text-sm font-bold text-[var(--fg)] transition duration-150 hover:bg-[var(--tint)] hover:text-[var(--accent-strong)] active:scale-95"
           >
             −
           </button>
@@ -342,20 +372,26 @@ export default function DiveLocationMap({
               targetCenterRef.current = { lat: coords.lat, lon: coords.lon }
               setCenteringTick((t) => (t + 1) % 1000000)
             }}
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--card-solid)]/95 text-xs font-bold text-[var(--fg)] shadow-md transition duration-150 hover:border-[var(--accent-strong)] active:scale-95"
+            className="flex h-8 w-8 items-center justify-center text-xs font-bold text-[var(--fg)] transition duration-150 hover:bg-[var(--tint)] hover:text-[var(--accent-strong)] active:scale-95"
           >
             ◎
           </button>
         </div>
+
+        <div className="pointer-events-none absolute bottom-2 left-3 rounded-md bg-slate-950/75 px-2 py-0.5 text-[10px] font-medium text-slate-200/90 backdrop-blur-sm">
+          © OpenStreetMap
+        </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--tint)]/50 px-4 py-2 text-xs text-[var(--muted)]">
-        <span>{hintText ?? `${coords.lat.toFixed(6)}, ${coords.lon.toFixed(6)}`}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--tint)]/45 px-4 py-2 text-xs text-[var(--muted)]">
+        <span className="min-w-0 truncate">
+          {hintText ?? `${coords.lat.toFixed(6)}, ${coords.lon.toFixed(6)}`}
+        </span>
         <a
           href={`https://www.openstreetmap.org/?mlat=${coords.lat}&mlon=${coords.lon}#map=16/${coords.lat}/${coords.lon}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-semibold text-[var(--accent-strong)] transition hover:underline"
+          className="shrink-0 font-semibold text-[var(--accent-strong)] transition hover:underline"
         >
           {openOsmLabel} ↗
         </a>
@@ -450,13 +486,13 @@ export function DiveDetailMap({
   if (!activeCoords) return null
 
   return (
-    <div className="overflow-hidden rounded-[1.4rem] border border-[var(--line)] bg-[var(--card-solid)]/80 transition-all duration-300 ease-out">
+    <div className="overflow-hidden rounded-[1.4rem] border border-[var(--line)] bg-[var(--card-solid)]/80 shadow-sm transition-all duration-300 ease-out">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] px-4 py-3 text-xs">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <span className="font-semibold text-[var(--accent-strong)]">{t.title}: </span>
           <span className="text-[var(--fg)]">{activeCoords.label || site}</span>
         </div>
-        <span className="font-mono text-[var(--muted)]">
+        <span className="shrink-0 font-mono tabular-nums text-[var(--muted)]">
           {activeCoords.lat.toFixed(6)}, {activeCoords.lon.toFixed(6)}
         </span>
       </div>
