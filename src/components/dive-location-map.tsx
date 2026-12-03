@@ -290,3 +290,102 @@ export default function DiveLocationMap({
     </div>
   )
 }
+
+const detailLabels = {
+  ca: {
+    title: 'Ubicació de la immersió',
+    openOsm: 'Obrir a OpenStreetMap',
+  },
+  es: {
+    title: 'Ubicación de la inmersión',
+    openOsm: 'Abrir en OpenStreetMap',
+  },
+  en: {
+    title: 'Dive location',
+    openOsm: 'Open in OpenStreetMap',
+  },
+}
+
+export function DiveDetailMap({
+  latitude,
+  longitude,
+  site,
+  language = 'ca',
+}: {
+  latitude?: number | string | null
+  longitude?: number | string | null
+  site?: string | null
+  language?: 'ca' | 'es' | 'en'
+}) {
+  const t = detailLabels[language] || detailLabels.ca
+
+  const initialCoords: DiveMapCoords | null =
+    latitude != null &&
+    longitude != null &&
+    !Number.isNaN(Number(latitude)) &&
+    !Number.isNaN(Number(longitude))
+      ? {
+          lat: Number(latitude),
+          lon: Number(longitude),
+          label: site || undefined,
+        }
+      : null
+
+  const [coords, setCoords] = useState<DiveMapCoords | null>(initialCoords)
+
+  useEffect(() => {
+    if (initialCoords) {
+      setCoords(initialCoords)
+      return
+    }
+    if (!site || !site.trim()) return
+
+    let active = true
+    const run = async () => {
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(
+            site.trim()
+          )}`,
+          { headers: { Accept: 'application/json' } }
+        )
+        if (!res.ok || !active) return
+        const data = await res.json()
+        if (active && Array.isArray(data) && data.length > 0) {
+          const lat = Number(data[0].lat)
+          const lon = Number(data[0].lon)
+          if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+            setCoords({ lat, lon, label: site })
+          }
+        }
+      } catch {
+        // Sin coordenadas disponibles
+      }
+    }
+    run()
+    return () => {
+      active = false
+    }
+  }, [latitude, longitude, site])
+
+  if (!coords) return null
+
+  return (
+    <div className="overflow-hidden rounded-[1.4rem] border border-[var(--line)] bg-[var(--card-solid)]/80">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] px-4 py-3 text-xs">
+        <div className="min-w-0">
+          <span className="font-semibold text-[var(--accent-strong)]">{t.title}: </span>
+          <span className="text-[var(--fg)]">{coords.label || site}</span>
+        </div>
+        <span className="font-mono text-[var(--muted)]">
+          {coords.lat.toFixed(5)}, {coords.lon.toFixed(5)}
+        </span>
+      </div>
+      <DiveLocationMap
+        coords={coords}
+        interactive={false}
+        openOsmLabel={t.openOsm}
+      />
+    </div>
+  )
+}
