@@ -79,7 +79,6 @@ a, button, input, select, textarea { transition-property: color, background-colo
 @keyframes fade-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } } @keyframes fade { from { opacity: 0; } to { opacity: 1; } } @keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } } @keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes draw { to { stroke-dashoffset: 0; } } @keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } } @keyframes wave { 0%, 60%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(14deg); } 20%, 40% { transform: rotate(-8deg); } 50% { transform: rotate(10deg); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; } .bg-photo, .blob, .login-photo, .login-sweep, .bubble2 { animation: none !important; } .bubble2 { display: none; } .draw { stroke-dashoffset: 0; } }
-/* LOGBOOK SIDEBAR - CONTROL DE ANCHURA */
 /* LOGBOOK SIDEBAR - CONTROL DE ANCHURA Y CONTENIDO */
 
 @media (min-width: 768px) {
@@ -170,39 +169,50 @@ a, button, input, select, textarea { transition-property: color, background-colo
     max-width: 288px !important;
   }
 }
-/* LOGBOOK - DESPLEGABLES ADAPTADOS AL TEMA */
+/* LOGBOOK - DESPLEGABLES REDONDEADOS ADAPTADOS AL TEMA */
 
-select,
-select.input,
+select:not(.sidebar-footer select) {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  border-radius: .95rem;
+  border: 1px solid var(--line);
+  background-color: var(--input);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 20 20' fill='none' stroke='%23566f7f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 7.5L10 12.5L15 7.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right .95rem center;
+  background-size: 1rem 1rem;
+  color: var(--fg);
+  padding: .78rem 2.5rem .78rem 1rem;
+  font-size: .95rem;
+  cursor: pointer;
+  color-scheme: light;
+}
+
 select option,
 select optgroup {
   background-color: var(--card-solid);
   color: var(--fg);
 }
 
-select {
+.dark select:not(.sidebar-footer select) {
+  background-color: var(--card-solid);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 20 20' fill='none' stroke='%238fb0bd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 7.5L10 12.5L15 7.5'/%3E%3C/svg%3E");
   border-color: var(--line);
-  color-scheme: light;
-}
-
-.dark select,
-.dark select.input {
-  background-color: #0d2433;
-  color: #e6f2f5;
-  border-color: rgba(255, 255, 255, 0.18);
+  color: var(--fg);
   color-scheme: dark;
 }
 
 .dark select option,
 .dark select optgroup {
-  background-color: #0d2433;
-  color: #e6f2f5;
+  background-color: var(--card-solid);
+  color: var(--fg);
 }
 
 select:focus {
   outline: none;
   border-color: var(--accent-strong);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .dark select option:checked {
