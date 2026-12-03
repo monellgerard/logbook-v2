@@ -876,4 +876,76 @@ export default function DiveForm({
           ['work_task', t.fields.work_task, t.placeholders.work_task],
           ['incidents', t.fields.incidents, t.placeholders.incidents],
           ['tools', t.fields.tools, t.placeholders.tools],
-        ] as const).map(([k, label, placeholder])
+        ] as const).map(([k, label, placeholder]) => (
+          <F key={k} l={label} wide>
+            <textarea
+              name={k}
+              rows={3}
+              placeholder={placeholder}
+              defaultValue={v(k)}
+              className="input min-h-24 resize-y"
+            />
+          </F>
+        ))}
+      </Sec>
+
+      <Sec number="06" t={section(5)[0]} subtitle={section(5)[1]} elevated={openSection === 5}>
+        <div className="fit-wide sm:col-span-2">
+          <input type="hidden" name="rating" value={rating ?? ''} />
+
+          <div className="flex flex-wrap items-center gap-2">
+            {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+              <button
+                type="button"
+                key={n}
+                onClick={() => {
+                  setRating(rating === n ? null : n)
+                  setDirty(true)
+                }}
+                aria-pressed={rating === n}
+                className={`flex h-11 w-11 items-center justify-center rounded-[1.1rem] border text-sm font-semibold transition-all ${
+                  rating !== null && n <= rating
+                    ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--primary-fg)] shadow-md'
+                    : 'border-[var(--line)] bg-[var(--input)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--title)]'
+                }`}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+
+          <p className="mt-3 text-xs text-[var(--muted)]">
+            {rating === null
+              ? t.ratingSelect
+              : `${t.ratingChosen}: ${rating}/10. ${t.ratingRemove}`}
+          </p>
+        </div>
+      </Sec>
+
+      <div className="sticky bottom-3 z-20 rounded-[1.6rem] border border-[var(--line)] bg-[var(--card-solid)]/90 p-3 shadow-xl backdrop-blur-xl sm:p-4">
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Link
+            href="/dives"
+            onClick={(e) => {
+              if (dirty && !confirm(t.unsaved)) {
+                e.preventDefault()
+              }
+            }}
+            className="inline-flex items-center justify-center rounded-full border border-[var(--line)] px-5 py-3 text-sm font-medium text-[var(--fg)] transition hover:bg-[var(--tint)]"
+          >
+            {t.cancel}
+          </Link>
+
+          <button
+            type="submit"
+            disabled={pending}
+            className="btn inline-flex items-center justify-center gap-2 px-6 py-3 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {pending ? t.saving : t.save}
+            {!pending && <span aria-hidden="true">→</span>}
+          </button>
+        </div>
+      </div>
+    </form>
+  )
+}
