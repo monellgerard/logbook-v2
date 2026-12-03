@@ -213,14 +213,20 @@ const Sec = ({
   t,
   subtitle,
   number,
+  elevated = false,
   children,
 }: {
   t: string
   subtitle: string
   number: string
+  elevated?: boolean
   children: React.ReactNode
 }) => (
-  <section className="overflow-visible rounded-[1.6rem] border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] backdrop-blur-xl">
+  <section
+    className={`relative overflow-visible rounded-[1.6rem] border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)] backdrop-blur-xl ${
+      elevated ? 'z-30' : 'z-10'
+    }`}
+  >
     <div className="flex items-start gap-4 border-b border-[var(--line)] px-5 py-5 sm:px-6">
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[1.1rem] border border-[var(--accent)]/35 bg-[var(--accent)]/15 text-sm font-bold text-[var(--accent-strong)]">
         {number}
@@ -247,7 +253,7 @@ const F = ({
   children: React.ReactNode
   wide?: boolean
 }) => (
-  <div className={`block min-w-0 text-sm ${wide ? 'fit-wide sm:col-span-2' : ''}`}>
+  <div className={`relative block min-w-0 text-sm ${wide ? 'fit-wide sm:col-span-2' : ''}`}>
     <span className="mb-2 block font-medium text-[var(--fg)]">{l}</span>
     {children}
   </div>
@@ -259,24 +265,31 @@ function RoundedSelect({
   onChange,
   placeholder,
   options,
+  onOpenChange,
 }: {
   name: string
   value: string
   onChange: (val: string) => void
   placeholder: string
   options: { value: string; label: string }[]
+  onOpenChange?: (open: boolean) => void
 }) {
   const [open, setOpen] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
 
+  const setMenuOpen = (next: boolean) => {
+    setOpen(next)
+    onOpenChange?.(next)
+  }
+
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
       if (boxRef.current && !boxRef.current.contains(e.target as Node)) {
-        setOpen(false)
+        setMenuOpen(false)
       }
     }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape') setMenuOpen(false)
     }
     document.addEventListener('mousedown', onDocClick)
     document.addEventListener('keydown', onKeyDown)
@@ -289,13 +302,13 @@ function RoundedSelect({
   const selected = options.find((o) => o.value === value)
 
   return (
-    <div ref={boxRef} className="relative">
+    <div ref={boxRef} className={`relative ${open ? 'z-50' : 'z-10'}`}>
       <input type="hidden" name={name} value={value} />
 
       <button
         type="button"
         aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => setMenuOpen(!open)}
         className={`flex w-full items-center justify-between gap-2 rounded-[1.25rem] border bg-[var(--input)] px-4 py-3 text-left text-[0.95rem] font-medium shadow-[inset_0_1px_0_var(--hl)] backdrop-blur-md transition-all duration-200 hover:border-[var(--accent-strong)]/60 ${
           open
             ? 'border-[var(--accent-strong)] ring-4 ring-[var(--accent)]/25'
@@ -322,13 +335,14 @@ function RoundedSelect({
       {open && (
         <div
           role="listbox"
-          className="absolute left-0 right-0 z-30 mt-2 max-h-60 overflow-y-auto rounded-[1.25rem] border border-[var(--line)] bg-[var(--card-solid)] p-1.5 shadow-2xl backdrop-blur-xl"
+          className="absolute left-0 right-0 z-[100] mt-2 max-h-60 overflow-y-auto rounded-[1.25rem] border border-[var(--line)] bg-[var(--card-solid)] p-1.5 shadow-2xl"
         >
           <button
             type="button"
-            onClick={() => {
+            onMouseDown={(e) => {
+              e.preventDefault()
               onChange('')
-              setOpen(false)
+              setMenuOpen(false)
             }}
             className={`flex w-full items-center rounded-[0.95rem] px-3.5 py-2.5 text-left text-sm transition ${
               value === ''
@@ -345,9 +359,10 @@ function RoundedSelect({
               <button
                 type="button"
                 key={opt.value}
-                onClick={() => {
+                onMouseDown={(e) => {
+                  e.preventDefault()
                   onChange(opt.value)
-                  setOpen(false)
+                  setMenuOpen(false)
                 }}
                 className={`mt-0.5 flex w-full items-center justify-between rounded-[0.95rem] px-3.5 py-2.5 text-left text-sm transition ${
                   active
@@ -380,6 +395,7 @@ export default function DiveForm({
   )
 
   const [dirty, setDirty] = useState(false)
+  const [openSection, setOpenSection] = useState<number | null>(null)
 
   const [selects, setSelects] = useState<Record<string, string>>({
     visibility: dive?.visibility ?? '',
@@ -411,7 +427,7 @@ export default function DiveForm({
     setDirty(true)
   }
 
-  const sel = (k: string) => {
+  const sel = (k: string, sectionIndex: number) => {
     const options = OPT[k as keyof typeof OPT].map(([a, b]) => ({
       value: a,
       label: OPT_LABELS[language][k as keyof typeof OPT][a] ?? b,
@@ -424,6 +440,9 @@ export default function DiveForm({
         onChange={(val) => setField(k, val)}
         placeholder={t.select}
         options={options}
+        onOpenChange={(isOpen) => {
+          setOpenSection(isOpen ? sectionIndex : null)
+        }}
       />
     )
   }
@@ -491,7 +510,7 @@ export default function DiveForm({
         </div>
       )}
 
-      <Sec number="01" t={section(0)[0]} subtitle={section(0)[1]}>
+      <Sec number="01" t={section(0)[0]} subtitle={section(0)[1]} elevated={openSection === 0}>
         <F l={t.fields.dive_number}>
           <input
             name="dive_number"
@@ -558,7 +577,7 @@ export default function DiveForm({
         </F>
       </Sec>
 
-      <Sec number="02" t={section(1)[0]} subtitle={section(1)[1]}>
+      <Sec number="02" t={section(1)[0]} subtitle={section(1)[1]} elevated={openSection === 1}>
         <F l={t.fields.water_temp_c}>
           <input
             name="water_temp_c"
@@ -570,13 +589,13 @@ export default function DiveForm({
           />
         </F>
 
-        <F l={t.fields.visibility}>{sel('visibility')}</F>
-        <F l={t.fields.swell}>{sel('swell')}</F>
-        <F l={t.fields.current}>{sel('current')}</F>
+        <F l={t.fields.visibility}>{sel('visibility', 1)}</F>
+        <F l={t.fields.swell}>{sel('swell', 1)}</F>
+        <F l={t.fields.current}>{sel('current', 1)}</F>
       </Sec>
 
-      <Sec number="03" t={section(2)[0]} subtitle={section(2)[1]}>
-        <F l={t.fields.suit_type}>{sel('suit_type')}</F>
+      <Sec number="03" t={section(2)[0]} subtitle={section(2)[1]} elevated={openSection === 2}>
+        <F l={t.fields.suit_type}>{sel('suit_type', 2)}</F>
 
         <F l={t.fields.weight_kg}>
           <input
@@ -590,17 +609,17 @@ export default function DiveForm({
           />
         </F>
 
-        <F l={t.fields.tank_material}>{sel('tank_material')}</F>
+        <F l={t.fields.tank_material}>{sel('tank_material', 2)}</F>
         {otro('tank_material_other', selects.tank_material === 'otros')}
 
-        <F l={t.fields.tank_capacity_l}>{sel('tank_capacity_l')}</F>
+        <F l={t.fields.tank_capacity_l}>{sel('tank_capacity_l', 2)}</F>
         {otro('tank_capacity_other', selects.tank_capacity_l === 'otros')}
 
-        <F l={t.fields.gas_mix}>{sel('gas_mix')}</F>
+        <F l={t.fields.gas_mix}>{sel('gas_mix', 2)}</F>
         {otro('gas_mix_other', selects.gas_mix === 'otros')}
       </Sec>
 
-      <Sec number="04" t={section(3)[0]} subtitle={section(3)[1]}>
+      <Sec number="04" t={section(3)[0]} subtitle={section(3)[1]} elevated={openSection === 3}>
         <F l={t.fields.pressure_start_bar}>
           <input
             name="pressure_start_bar"
@@ -641,7 +660,7 @@ export default function DiveForm({
         )}
       </Sec>
 
-      <Sec number="05" t={section(4)[0]} subtitle={section(4)[1]}>
+      <Sec number="05" t={section(4)[0]} subtitle={section(4)[1]} elevated={openSection === 4}>
         <F l={t.fields.team_leader}>
           <input
             name="team_leader"
@@ -677,7 +696,7 @@ export default function DiveForm({
         ))}
       </Sec>
 
-      <Sec number="06" t={section(5)[0]} subtitle={section(5)[1]}>
+      <Sec number="06" t={section(5)[0]} subtitle={section(5)[1]} elevated={openSection === 5}>
         <div className="fit-wide sm:col-span-2">
           <input type="hidden" name="rating" value={rating ?? ''} />
 
@@ -710,7 +729,7 @@ export default function DiveForm({
         </div>
       </Sec>
 
-      <div className="sticky bottom-3 z-10 rounded-[1.6rem] border border-[var(--line)] bg-[var(--card-solid)]/90 p-3 shadow-xl backdrop-blur-xl sm:p-4">
+      <div className="sticky bottom-3 z-20 rounded-[1.6rem] border border-[var(--line)] bg-[var(--card-solid)]/90 p-3 shadow-xl backdrop-blur-xl sm:p-4">
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Link
             href="/dives"
