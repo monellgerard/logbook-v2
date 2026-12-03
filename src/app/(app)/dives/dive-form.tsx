@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useActionState } from 'react'
 import Link from 'next/link'
 import { saveDive } from './actions'
 import { OPT, OPT_LABELS } from '@/lib/dive-schema'
+import DiveLocationMap, { type DiveMapCoords } from '@/components/dive-location-map'
 
 type D = Record<string, any>
 type Language = 'ca' | 'es' | 'en'
@@ -12,12 +13,6 @@ type GeoSuggestion = {
   display_name: string
   lat: string
   lon: string
-}
-
-type CoordsState = {
-  lat: number
-  lon: number
-  label: string
 }
 
 const translations = {
@@ -236,269 +231,6 @@ const translations = {
   },
 }
 
-const TILE_SIZE = 256
-const tileStore = new Map<string, HTMLImageElement>()
-
-function latLonToWorldPixel(lat: number, lon: number, zoom: number) {
-  const clampedLat = Math.max(-85.05112878, Math.min(85.05112878, lat))
-  const scale = TILE_SIZE * Math.pow(2, zoom)
-  const x = ((lon + 180) / 360) * scale
-  const sinLat = Math.sin((clampedLat * Math.PI) / 180)
-  const y =
-    (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale
-  return { x, y }
-}
-
-function worldPixelToLatLon(x: number, y: number, zoom: number) {
-  const scale = TILE_SIZE * Math.pow(2, zoom)
-  const lon = (x / scale) * 360 - 180
-  const n = Math.PI - (2 * Math.PI * y) / scale
-  const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)))
-  return { lat, lon }
-}
-
-function InteractiveLocationMap({
-  coords,
-  onSelectCoords,
-  hintText,
-}: {
-  coords: CoordsState
-  onSelectCoords: (lat: number, lon: number) => void
-  hintText: string
-}) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const containerRef = useRef<HTMLDivElement | null>(null)
-
-  const [zoom, setZoom] = useState<number>(14)
-  const [center, setCenter] = useState<{ lat: number; lon: number }>({
-    lat: coords.lat,
-    lon: coords.lon,
-  })
-  const [size, setSize] = useState<{ width: number; height: number }>({
-    width: 640,
-    height: 260,
-  })
-  const [dragging, setDragging] = useState(false)
-  const [moved, setMoved] = useState(false)
-  const dragStartRef = useRef<{ x: number; y: number; lat: number; lon: number }>({
-    x: 0,
-    y: 0,
-    lat: coords.lat,
-    lon: coords.lon,
-  })
-  const [, setTileTick] = useState(0)
-
-  useEffect(() => {
-    setCenter({ lat: coords.lat, lon: coords.lon })
-  }, [coords.lat, coords.lon])
-
-  useEffect(() => {
-    const el = containerRef.current
-    if (!el) return
-    const updateSize = () => {
-      const rect = el.getBoundingClientRect()
-      if (rect.width > 0 && rect.height > 0) {
-        setSize({
-          width: Math.round(rect.width),
-          height: Math.round(rect.height),
-        })
-      }
-    }
-    updateSize()
-    const observer = new ResizeObserver(updateSize)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1
-    canvas.width = Math.max(1, Math.floor(size.width * dpr))
-    canvas.height = Math.max(1, Math.floor(size.height * dpr))
-
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-
-    ctx.save()
-    ctx.scale(dpr, dpr)
-    ctx.clearRect(0, 0, size.width, size.height)
-    ctx.fillStyle = '#0f293a'
-    ctx.fillRect(0, 0, size.width, size.height)
-
-    const numTiles = Math.pow(2, zoom)
-    const centerWorld = latLonToWorldPixel(center.lat, center.lon, zoom)
-    const topLeftWorldX = centerWorld.x - size.width / 2
-    const topLeftWorldY = centerWorld.y - size.height / 2
-
-    const startTileX = Math.floor(topLeftWorldX / TILE_SIZE)
-    const endTileX = Math.floor((topLeftWorldX + size.width) / TILE_SIZE)
-    const startTileY = Math.max(0, Math.floor(topLeftWorldY / TILE_SIZE))
-    const endTileY = Math.min(numTiles - 1, Math.floor((topLeftWorldY + size.height) / TILE_SIZE))
-
-    for (let tx = startTileX; tx <= endTileX; tx++) {
-      const wrappedTx = ((tx % numTiles) + numTiles) % numTiles
-      for (let ty = startTileY; ty <= endTileY; ty++) {
-        const key = `${zoom}/${wrappedTx}/${ty}`
-        const drawX = Math.round(tx * TILE_SIZE - topLeftWorldX)
-        const drawY = Math.round(ty * TILE_SIZE - topLeftWorldY)
-
-        const cached = tileStore.get(key)
-        if (cached && cached.complete && cached.naturalWidth > 0) {
-          ctx.drawImage(cached, drawX, drawY, TILE_SIZE, TILE_SIZE)
-        } else {
-          ctx.fillStyle = '#133144'
-          ctx.fillRect(drawX, drawY, TILE_SIZE, TILE_SIZE)
-          ctx.strokeStyle = 'rgba(138, 232, 220, 0.08)'
-          ctx.strokeRect(drawX, drawY, TILE_SIZE, TILE_SIZE)
-
-          if (!cached) {
-            const img = new Image()
-            img.crossOrigin = 'anonymous'
-            img.src = `https://tile.openstreetmap.org/${zoom}/${wrappedTx}/${ty}.png`
-            img.onload = () => {
-              setTileTick((t) => t + 1)
-            }
-            tileStore.set(key, img)
-          }
-        }
-      }
-    }
-
-    const markerWorld = latLonToWorldPixel(coords.lat, coords.lon, zoom)
-    const markerX = markerWorld.x - topLeftWorldX
-    const markerY = markerWorld.y - topLeftWorldY
-
-    if (
-      markerX >= -40 &&
-      markerX <= size.width + 40 &&
-      markerY >= -40 &&
-      markerY <= size.height + 40
-    ) {
-      ctx.beginPath()
-      ctx.arc(markerX, markerY, 18, 0, Math.PI * 2)
-      ctx.fillStyle = 'rgba(13, 140, 129, 0.22)'
-      ctx.fill()
-
-      ctx.beginPath()
-      ctx.moveTo(markerX, markerY)
-      ctx.lineTo(markerX, markerY - 22)
-      ctx.strokeStyle = '#0d8c81'
-      ctx.lineWidth = 3
-      ctx.stroke()
-
-      ctx.beginPath()
-      ctx.arc(markerX, markerY - 26, 9, 0, Math.PI * 2)
-      ctx.fillStyle = '#0d8c81'
-      ctx.fill()
-      ctx.lineWidth = 2.5
-      ctx.strokeStyle = '#ffffff'
-      ctx.stroke()
-
-      ctx.beginPath()
-      ctx.arc(markerX, markerY - 26, 3.2, 0, Math.PI * 2)
-      ctx.fillStyle = '#ffffff'
-      ctx.fill()
-    }
-
-    ctx.restore()
-  }, [center, coords.lat, coords.lon, size.height, size.width, zoom])
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    setMoved(false)
-    setDragging(true)
-    dragStartRef.current = {
-      x: e.clientX,
-      y: e.clientY,
-      lat: center.lat,
-      lon: center.lon,
-    }
-    e.currentTarget.setPointerCapture(e.pointerId)
-  }
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!dragging) return
-    const dx = e.clientX - dragStartRef.current.x
-    const dy = e.clientY - dragStartRef.current.y
-    if (Math.hypot(dx, dy) > 4) {
-      setMoved(true)
-    }
-    const startWorld = latLonToWorldPixel(
-      dragStartRef.current.lat,
-      dragStartRef.current.lon,
-      zoom
-    )
-    const nextLatLon = worldPixelToLatLon(startWorld.x - dx, startWorld.y - dy, zoom)
-    setCenter(nextLatLon)
-  }
-
-  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!dragging) return
-    setDragging(false)
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId)
-    }
-
-    if (!moved) {
-      const rect = e.currentTarget.getBoundingClientRect()
-      const clickX = e.clientX - rect.left
-      const clickY = e.clientY - rect.top
-      const centerWorld = latLonToWorldPixel(center.lat, center.lon, zoom)
-      const worldX = centerWorld.x - rect.width / 2 + clickX
-      const worldY = centerWorld.y - rect.height / 2 + clickY
-      const clickedLatLon = worldPixelToLatLon(worldX, worldY, zoom)
-      setCenter(clickedLatLon)
-      onSelectCoords(clickedLatLon.lat, clickedLatLon.lon)
-    }
-  }
-
-  return (
-    <div className="relative">
-      <div
-        ref={containerRef}
-        className="relative h-60 w-full overflow-hidden select-none sm:h-64"
-      >
-        <canvas
-          ref={canvasRef}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onWheel={(e) => {
-            e.preventDefault()
-            setZoom((z) => Math.max(3, Math.min(18, z + (e.deltaY < 0 ? 1 : -1))))
-          }}
-          className={`h-full w-full touch-none ${
-            dragging ? 'cursor-grabbing' : 'cursor-crosshair'
-          }`}
-        />
-
-        <div className="absolute right-3 top-3 flex flex-col gap-1.5">
-          <button
-            type="button"
-            aria-label="Zoom +"
-            onClick={() => setZoom((z) => Math.min(18, z + 1))}
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--card-solid)]/95 text-sm font-bold text-[var(--fg)] shadow-md hover:border-[var(--accent-strong)]"
-          >
-            +
-          </button>
-          <button
-            type="button"
-            aria-label="Zoom -"
-            onClick={() => setZoom((z) => Math.max(3, z - 1))}
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--card-solid)]/95 text-sm font-bold text-[var(--fg)] shadow-md hover:border-[var(--accent-strong)]"
-          >
-            −
-          </button>
-        </div>
-      </div>
-
-      <div className="border-t border-[var(--line)] bg-[var(--tint)]/50 px-4 py-2 text-xs text-[var(--muted)]">
-        {hintText}
-      </div>
-    </div>
-  )
-}
-
 const Sec = ({
   t,
   subtitle,
@@ -687,9 +419,17 @@ export default function DiveForm({
   const [dirty, setDirty] = useState(false)
   const [openSection, setOpenSection] = useState<number | null>(null)
 
+  const hasInitialCoords =
+    dive?.latitude != null &&
+    dive?.longitude != null &&
+    String(dive.latitude).trim() !== '' &&
+    String(dive.longitude).trim() !== '' &&
+    !Number.isNaN(Number(dive.latitude)) &&
+    !Number.isNaN(Number(dive.longitude))
+
   const [site, setSite] = useState<string>(dive?.site ?? '')
-  const [coords, setCoords] = useState<CoordsState | null>(
-    dive?.latitude != null && dive?.longitude != null
+  const [coords, setCoords] = useState<DiveMapCoords | null>(
+    hasInitialCoords
       ? {
           lat: Number(dive.latitude),
           lon: Number(dive.longitude),
@@ -697,6 +437,7 @@ export default function DiveForm({
         }
       : null
   )
+  const [manualPin, setManualPin] = useState<boolean>(hasInitialCoords)
   const [suggestions, setSuggestions] = useState<GeoSuggestion[]>([])
   const [loadingGeo, setLoadingGeo] = useState(false)
   const [showSuggestions, setShowSuggestions] = useState(false)
@@ -764,12 +505,12 @@ export default function DiveForm({
           const first = data[0]
           const lat = Number(first.lat)
           const lon = Number(first.lon)
-          if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
-            setCoords((prev) =>
-              prev && prev.label === first.display_name
-                ? prev
-                : { lat, lon, label: first.display_name }
-            )
+          if (!manualPin && !Number.isNaN(lat) && !Number.isNaN(lon)) {
+            setCoords({
+              lat: Number(lat.toFixed(6)),
+              lon: Number(lon.toFixed(6)),
+              label: first.display_name,
+            })
           }
         }
       } catch (err: any) {
@@ -785,7 +526,7 @@ export default function DiveForm({
       clearTimeout(timer)
       controller.abort()
     }
-  }, [site])
+  }, [site, manualPin])
 
   const v = (k: string) => dive?.[k] ?? ''
 
@@ -904,6 +645,7 @@ export default function DiveForm({
                 setSite(e.target.value)
                 if (!e.target.value.trim()) {
                   setCoords(null)
+                  setManualPin(false)
                 }
               }}
               className="input"
@@ -930,7 +672,12 @@ export default function DiveForm({
                       e.preventDefault()
                       const lat = Number(item.lat)
                       const lon = Number(item.lon)
-                      setCoords({ lat, lon, label: item.display_name })
+                      setCoords({
+                        lat: Number(lat.toFixed(6)),
+                        lon: Number(lon.toFixed(6)),
+                        label: item.display_name,
+                      })
+                      setManualPin(true)
                       setShowSuggestions(false)
                       setDirty(true)
                     }}
@@ -956,40 +703,34 @@ export default function DiveForm({
                 </span>
                 <span className="text-[var(--fg)]">{coords.label || site}</span>
                 <span className="ml-2 font-mono text-[var(--muted)]">
-                  ({coords.lat.toFixed(5)}, {coords.lon.toFixed(5)})
+                  ({coords.lat.toFixed(6)}, {coords.lon.toFixed(6)})
                 </span>
               </div>
-              <div className="flex items-center gap-3">
-                <a
-                  href={`https://www.openstreetmap.org/?mlat=${coords.lat}&mlon=${coords.lon}#map=15/${coords.lat}/${coords.lon}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold text-[var(--accent-strong)] hover:underline"
-                >
-                  {t.openOsm} ↗
-                </a>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCoords(null)
-                    setSuggestions([])
-                  }}
-                  className="text-[var(--muted)] hover:text-[var(--fg)]"
-                >
-                  {t.clearLocation}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCoords(null)
+                  setManualPin(false)
+                  setSuggestions([])
+                }}
+                className="text-[var(--muted)] hover:text-[var(--fg)]"
+              >
+                {t.clearLocation}
+              </button>
             </div>
 
-            <InteractiveLocationMap
+            <DiveLocationMap
               coords={coords}
+              interactive={true}
               hintText={t.mapHint}
+              openOsmLabel={t.openOsm}
               onSelectCoords={(lat, lon) => {
                 setCoords((prev) => ({
-                  lat,
-                  lon,
-                  label: site.trim() || prev?.label || `${lat.toFixed(5)}, ${lon.toFixed(5)}`,
+                  lat: Number(lat.toFixed(6)),
+                  lon: Number(lon.toFixed(6)),
+                  label: site.trim() || prev?.label || `${lat.toFixed(6)}, ${lon.toFixed(6)}`,
                 }))
+                setManualPin(true)
                 setDirty(true)
               }}
             />
