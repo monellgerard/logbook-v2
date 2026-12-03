@@ -1,4 +1,3 @@
-
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import Sidebar, { type NavItem } from '@/components/sidebar'
@@ -132,7 +131,7 @@ export default async function AppLayout({
         language={language}
       />
 
-      <main className="app-main min-w-0 flex-1 px-4 pb-12 pt-24 md:px-8 md:pt-8">
+      <main className="app-main min-w-0 flex-1 px-4 pb-12 pt-24 transition-all duration-300 ease-out md:px-8 md:pt-8">
         <div
           className="page-enter mx-auto w-full"
           style={{ maxWidth: 1760 }}
