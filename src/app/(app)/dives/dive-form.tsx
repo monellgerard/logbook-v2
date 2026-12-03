@@ -237,6 +237,7 @@ const translations = {
 }
 
 const TILE_SIZE = 256
+const tileStore = new Map<string, HTMLImageElement>()
 
 function latLonToWorldPixel(lat: number, lon: number, zoom: number) {
   const clampedLat = Math.max(-85.05112878, Math.min(85.05112878, lat))
@@ -267,7 +268,6 @@ function InteractiveLocationMap({
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const containerRef = useRef<HTMLDivElement | null>(null)
-  const tileCacheRef = useRef>(new Map())
 
   const [zoom, setZoom] = useState<number>(14)
   const [center, setCenter] = useState<{ lat: number; lon: number }>({
@@ -279,7 +279,7 @@ function InteractiveLocationMap({
     height: 260,
   })
   const [dragging, setDragging] = useState(false)
-  const dragMovedRef = useRef<boolean>(false)
+  const [moved, setMoved] = useState(false)
   const dragStartRef = useRef<{ x: number; y: number; lat: number; lon: number }>({
     x: 0,
     y: 0,
@@ -336,7 +336,6 @@ function InteractiveLocationMap({
     const startTileY = Math.max(0, Math.floor(topLeftWorldY / TILE_SIZE))
     const endTileY = Math.min(numTiles - 1, Math.floor((topLeftWorldY + size.height) / TILE_SIZE))
 
-    const cache = tileCacheRef.current
     for (let tx = startTileX; tx <= endTileX; tx++) {
       const wrappedTx = ((tx % numTiles) + numTiles) % numTiles
       for (let ty = startTileY; ty <= endTileY; ty++) {
@@ -344,7 +343,7 @@ function InteractiveLocationMap({
         const drawX = Math.round(tx * TILE_SIZE - topLeftWorldX)
         const drawY = Math.round(ty * TILE_SIZE - topLeftWorldY)
 
-        const cached = cache.get(key)
+        const cached = tileStore.get(key)
         if (cached && cached.complete && cached.naturalWidth > 0) {
           ctx.drawImage(cached, drawX, drawY, TILE_SIZE, TILE_SIZE)
         } else {
@@ -360,7 +359,7 @@ function InteractiveLocationMap({
             img.onload = () => {
               setTileTick((t) => t + 1)
             }
-            cache.set(key, img)
+            tileStore.set(key, img)
           }
         }
       }
@@ -406,7 +405,7 @@ function InteractiveLocationMap({
   }, [center, coords.lat, coords.lon, size.height, size.width, zoom])
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    dragMovedRef.current = false
+    setMoved(false)
     setDragging(true)
     dragStartRef.current = {
       x: e.clientX,
@@ -422,7 +421,7 @@ function InteractiveLocationMap({
     const dx = e.clientX - dragStartRef.current.x
     const dy = e.clientY - dragStartRef.current.y
     if (Math.hypot(dx, dy) > 4) {
-      dragMovedRef.current = true
+      setMoved(true)
     }
     const startWorld = latLonToWorldPixel(
       dragStartRef.current.lat,
@@ -440,7 +439,7 @@ function InteractiveLocationMap({
       e.currentTarget.releasePointerCapture(e.pointerId)
     }
 
-    if (!dragMovedRef.current) {
+    if (!moved) {
       const rect = e.currentTarget.getBoundingClientRect()
       const clickX = e.clientX - rect.left
       const clickY = e.clientY - rect.top
