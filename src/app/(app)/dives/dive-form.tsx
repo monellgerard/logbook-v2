@@ -8,6 +8,12 @@ import { OPT, OPT_LABELS } from '@/lib/dive-schema'
 type D = Record<string, any>
 type Language = 'ca' | 'es' | 'en'
 
+type GeoSuggestion = {
+  display_name: string
+  lat: string
+  lon: string
+}
+
 const translations = {
   ca: {
     activity: 'Registre d’activitat',
@@ -18,6 +24,10 @@ const translations = {
     select: 'Selecciona...',
     specify: 'Especificar',
     writeHere: 'Escriu aquí...',
+    searchingLocation: 'Cercant localització...',
+    locationFound: 'Localització trobada',
+    clearLocation: 'Esborrar ubicació',
+    openOsm: 'Obrir a OpenStreetMap',
     sections: [
       ['Dades generals', 'Informació principal de la immersió'],
       ['Condicions ambientals', 'Característiques de l’entorn i de l’aigua'],
@@ -84,6 +94,10 @@ const translations = {
     select: 'Seleccionar...',
     specify: 'Especificar',
     writeHere: 'Escribe aquí...',
+    searchingLocation: 'Buscando localización...',
+    locationFound: 'Localización encontrada',
+    clearLocation: 'Borrar ubicación',
+    openOsm: 'Abrir en OpenStreetMap',
     sections: [
       ['Datos generales', 'Información principal de la inmersión'],
       ['Condiciones ambientales', 'Características del entorno y del agua'],
@@ -150,6 +164,10 @@ const translations = {
     select: 'Select...',
     specify: 'Specify',
     writeHere: 'Write here...',
+    searchingLocation: 'Searching location...',
+    locationFound: 'Location found',
+    clearLocation: 'Clear location',
+    openOsm: 'Open in OpenStreetMap',
     sections: [
       ['General information', 'Main dive information'],
       ['Environmental conditions', 'Water and environmental conditions'],
@@ -397,6 +415,21 @@ export default function DiveForm({
   const [dirty, setDirty] = useState(false)
   const [openSection, setOpenSection] = useState<number | null>(null)
 
+  const [site, setSite] = useState<string>(dive?.site ?? '')
+  const [coords, setCoords] = useState<{ lat: number; lon: number; label: string } | null>(
+    dive?.latitude != null && dive?.longitude != null
+      ? {
+          lat: Number(dive.latitude),
+          lon: Number(dive.longitude),
+          label: dive.site ?? '',
+        }
+      : null
+  )
+  const [suggestions, setSuggestions] = useState<GeoSuggestion[]>([])
+  const [loadingGeo, setLoadingGeo] = useState(false)
+  const [showSuggestions, setShowSuggestions] = useState(false)
+  const siteBoxRef = useRef<HTMLDivElement>(null)
+
   const [selects, setSelects] = useState<Record<string, string>>({
     visibility: dive?.visibility ?? '',
     swell: dive?.swell ?? '',
@@ -419,6 +452,68 @@ export default function DiveForm({
     window.addEventListener('beforeunload', h)
     return () => window.removeEventListener('beforeunload', h)
   }, [dirty])
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (siteBoxRef.current && !siteBoxRef.current.contains(e.target as Node)) {
+        setShowSuggestions(false)
+      }
+    }
+    document.addEventListener('mousedown', onDocClick)
+    return () => document.removeEventListener('mousedown', onDocClick)
+  }, [])
+
+  useEffect(() => {
+    const query = site.trim()
+    if (query.length < 3) {
+      setSuggestions([])
+      setLoadingGeo(false)
+      return
+    }
+
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      try {
+        setLoadingGeo(true)
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&addressdetails=0&q=${encodeURIComponent(
+          query
+        )}`
+        const res = await fetch(url, {
+          signal: controller.signal,
+          headers: {
+            Accept: 'application/json',
+          },
+        })
+        if (!res.ok) return
+        const data: GeoSuggestion[] = await res.json()
+        setSuggestions(Array.isArray(data) ? data : [])
+        if (Array.isArray(data) && data.length > 0) {
+          setShowSuggestions(true)
+          const first = data[0]
+          const lat = Number(first.lat)
+          const lon = Number(first.lon)
+          if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+            setCoords((prev) =>
+              prev && prev.label === first.display_name
+                ? prev
+                : { lat, lon, label: first.display_name }
+            )
+          }
+        }
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          setSuggestions([])
+        }
+      } finally {
+        setLoadingGeo(false)
+      }
+    }, 450)
+
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [site])
 
   const v = (k: string) => dive?.[k] ?? ''
 
@@ -473,6 +568,12 @@ export default function DiveForm({
 
   const section = (index: number) => t.sections[index]
 
+  const bbox = coords
+    ? `${(coords.lon - 0.03).toFixed(5)}%2C${(coords.lat - 0.02).toFixed(5)}%2C${(
+        coords.lon + 0.03
+      ).toFixed(5)}%2C${(coords.lat + 0.02).toFixed(5)}`
+    : ''
+
   return (
     <form
       action={action}
@@ -523,14 +624,106 @@ export default function DiveForm({
         </F>
 
         <F l={t.fields.site}>
-          <input
-            name="site"
-            required
-            placeholder={placeholders.site}
-            defaultValue={v('site')}
-            className="input"
-          />
+          <div ref={siteBoxRef} className="relative">
+            <input
+              name="site"
+              required
+              autoComplete="off"
+              placeholder={placeholders.site}
+              value={site}
+              onFocus={() => {
+                if (suggestions.length > 0) setShowSuggestions(true)
+              }}
+              onChange={(e) => {
+                setSite(e.target.value)
+                if (!e.target.value.trim()) {
+                  setCoords(null)
+                }
+              }}
+              className="input"
+            />
+            <input type="hidden" name="latitude" value={coords ? String(coords.lat) : ''} />
+            <input type="hidden" name="longitude" value={coords ? String(coords.lon) : ''} />
+
+            {loadingGeo && (
+              <p className="mt-1.5 text-xs text-[var(--muted)]">
+                {t.searchingLocation}
+              </p>
+            )}
+
+            {showSuggestions && suggestions.length > 0 && (
+              <div
+                role="listbox"
+                className="absolute left-0 right-0 z-[100] mt-2 max-h-60 overflow-y-auto rounded-[1.25rem] border border-[var(--line)] bg-[var(--card-solid)] p-1.5 shadow-2xl"
+              >
+                {suggestions.map((item, idx) => (
+                  <button
+                    type="button"
+                    key={`${item.lat}-${item.lon}-${idx}`}
+                    onMouseDown={(e) => {
+                      e.preventDefault()
+                      const lat = Number(item.lat)
+                      const lon = Number(item.lon)
+                      setCoords({ lat, lon, label: item.display_name })
+                      setShowSuggestions(false)
+                      setDirty(true)
+                    }}
+                    className="flex w-full flex-col items-start rounded-[0.95rem] px-3.5 py-2.5 text-left text-sm text-[var(--fg)] transition hover:bg-[var(--tint)]"
+                  >
+                    <span className="line-clamp-2 font-medium">{item.display_name}</span>
+                    <span className="mt-0.5 text-xs text-[var(--muted)]">
+                      {Number(item.lat).toFixed(4)}, {Number(item.lon).toFixed(4)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </F>
+
+        {coords && (
+          <div className="fit-wide overflow-hidden rounded-[1.4rem] border border-[var(--line)] bg-[var(--card-solid)]/80 sm:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] px-4 py-3 text-xs">
+              <div className="min-w-0">
+                <span className="font-semibold text-[var(--accent-strong)]">
+                  {t.locationFound}:{' '}
+                </span>
+                <span className="text-[var(--fg)]">{coords.label}</span>
+                <span className="ml-2 font-mono text-[var(--muted)]">
+                  ({coords.lat.toFixed(5)}, {coords.lon.toFixed(5)})
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                <a
+                  href={`https://www.openstreetmap.org/?mlat=${coords.lat}&mlon=${coords.lon}#map=14/${coords.lat}/${coords.lon}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-[var(--accent-strong)] hover:underline"
+                >
+                  {t.openOsm} ↗
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCoords(null)
+                    setSuggestions([])
+                  }}
+                  className="text-[var(--muted)] hover:text-[var(--fg)]"
+                >
+                  {t.clearLocation}
+                </button>
+              </div>
+            </div>
+            <div className="h-56 w-full sm:h-64">
+              <iframe
+                title={coords.label}
+                src={`https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${coords.lat}%2C${coords.lon}`}
+                className="h-full w-full border-0"
+                loading="lazy"
+              />
+            </div>
+          </div>
+        )}
 
         <F l={t.fields.date}>
           <input
@@ -683,76 +876,4 @@ export default function DiveForm({
           ['work_task', t.fields.work_task, t.placeholders.work_task],
           ['incidents', t.fields.incidents, t.placeholders.incidents],
           ['tools', t.fields.tools, t.placeholders.tools],
-        ] as const).map(([k, label, placeholder]) => (
-          <F key={k} l={label} wide>
-            <textarea
-              name={k}
-              rows={3}
-              placeholder={placeholder}
-              defaultValue={v(k)}
-              className="input min-h-24 resize-y"
-            />
-          </F>
-        ))}
-      </Sec>
-
-      <Sec number="06" t={section(5)[0]} subtitle={section(5)[1]} elevated={openSection === 5}>
-        <div className="fit-wide sm:col-span-2">
-          <input type="hidden" name="rating" value={rating ?? ''} />
-
-          <div className="flex flex-wrap items-center gap-2">
-            {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-              <button
-                type="button"
-                key={n}
-                onClick={() => {
-                  setRating(rating === n ? null : n)
-                  setDirty(true)
-                }}
-                aria-pressed={rating === n}
-                className={`flex h-11 w-11 items-center justify-center rounded-[1.1rem] border text-sm font-semibold transition-all ${
-                  rating !== null && n <= rating
-                    ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--primary-fg)] shadow-md'
-                    : 'border-[var(--line)] bg-[var(--input)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--title)]'
-                }`}
-              >
-                {n}
-              </button>
-            ))}
-          </div>
-
-          <p className="mt-3 text-xs text-[var(--muted)]">
-            {rating === null
-              ? t.ratingSelect
-              : `${t.ratingChosen}: ${rating}/10. ${t.ratingRemove}`}
-          </p>
-        </div>
-      </Sec>
-
-      <div className="sticky bottom-3 z-20 rounded-[1.6rem] border border-[var(--line)] bg-[var(--card-solid)]/90 p-3 shadow-xl backdrop-blur-xl sm:p-4">
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <Link
-            href="/dives"
-            onClick={(e) => {
-              if (dirty && !confirm(t.unsaved)) {
-                e.preventDefault()
-              }
-            }}
-            className="inline-flex items-center justify-center rounded-full border border-[var(--line)] px-5 py-3 text-sm font-medium text-[var(--fg)] transition hover:bg-[var(--tint)]"
-          >
-            {t.cancel}
-          </Link>
-
-          <button
-            type="submit"
-            disabled={pending}
-            className="btn inline-flex items-center justify-center gap-2 px-6 py-3 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {pending ? t.saving : t.save}
-            {!pending && <span aria-hidden="true">→</span>}
-          </button>
-        </div>
-      </div>
-    </form>
-  )
-}
+        ] as const).map(([k, label, placeholder])
