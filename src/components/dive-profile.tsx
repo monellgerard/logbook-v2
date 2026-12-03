@@ -3,11 +3,11 @@ import { useRef, useState } from 'react'
 import { planDiveUsNavy, gasFo2, pamb, type Seg } from '@/lib/deco'
 
 const COLOR: Record<Seg['kind'], string> = {
-  descent: '#38bdf8',
-  bottom: '#14b8c4',
-  ascent: '#5eead4',
-  stop: '#f59e0b',
-  safety: '#34d399',
+  descent: '#0284c7',
+  bottom: '#0f766e',
+  ascent: '#0d9488',
+  stop: '#d97706',
+  safety: '#059669',
 }
 
 const NAME: Record<Seg['kind'], string> = {
@@ -48,8 +48,8 @@ export default function DiveProfile({
   if (!(D > 0) || !(T > 0)) return null
   if (fo2 === null) {
     return (
-      <section className="mb-4 max-w-4xl rounded-2xl bg-white p-4 shadow-sm">
-        <h2 className="mb-2 font-semibold text-deep">Perfil de la inmersión</h2>
+      <section className="mb-4 max-w-4xl rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
+        <h2 className="mb-1.5 text-base font-semibold tracking-tight text-slate-900">Perfil de la inmersión</h2>
         <p className="text-sm text-slate-500">
           El cálculo de descompresión solo está disponible para aire y EANx 32/36/40. Con trimix, rebreather u otras mezclas debes usar tu planificador u ordenador de buceo.
         </p>
@@ -58,8 +58,8 @@ export default function DiveProfile({
   }
 
   const plan = planDiveUsNavy(D, T, fo2), tot = plan.total
-  const W = 760, H = 330, ml = 50, mr = 20, mt = 24, mb = 42
-  const dStep = D > 40 ? 10 : 5, dMax = Math.ceil((D * 1.12) / dStep) * dStep, tStep = tot <= 30 ? 5 : tot <= 60 ? 10 : tot <= 120 ? 15 : 30
+  const W = 780, H = 340, ml = 54, mr = 22, mt = 26, mb = 44
+  const dStep = D > 40 ? 10 : 5, dMax = Math.ceil((D * 1.14) / dStep) * dStep, tStep = tot <= 30 ? 5 : tot <= 60 ? 10 : tot <= 120 ? 15 : 30
   const x = (m: number) => ml + (m / tot) * (W - ml - mr), y = (d: number) => mt + (d / dMax) * (H - mt - mb)
   const line = plan.pts.map(([m, d], i) => `${i ? 'L' : 'M'}${x(m).toFixed(1)} ${y(d).toFixed(1)}`).join(' ')
   const area = `${line} L${x(tot).toFixed(1)} ${y(0).toFixed(1)} L${x(0).toFixed(1)} ${y(0).toFixed(1)}Z`
@@ -100,32 +100,40 @@ export default function DiveProfile({
   ]
 
   return (
-    <section className="mb-4 max-w-4xl rounded-2xl bg-white p-4 shadow-sm md:p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold text-deep">Perfil de la inmersión y descompresión</h2>
-        <span className={`rounded-full px-3 py-1 text-xs font-medium ${plan.deco ? 'bg-amber-100 text-amber-800' : 'bg-teal-50 text-teal-800'}`}>
+    <section className="mb-4 max-w-4xl rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm md:p-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div>
+          <h2 className="text-base font-semibold tracking-tight text-slate-900">Perfil de la inmersión y descompresión</h2>
+          <p className="text-xs text-slate-500">Telemetría estimada · US Navy D-BC-01</p>
+        </div>
+        <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${plan.deco ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-teal-200 bg-teal-50/80 text-teal-800'}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${plan.deco ? 'bg-amber-500' : 'bg-teal-600'}`} />
           {plan.deco ? 'Descompresión obligatoria' : 'Sin descompresión'}
         </span>
       </div>
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
+
+      <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
         {kpis.map(([k, v]) => (
-          <div key={k} className="rounded-xl border px-3 py-2">
-            <div className="text-[11px] uppercase tracking-wide text-slate-500">{k}</div>
-            <div className="text-lg font-semibold text-navy">{v}</div>
+          <div key={k} className="rounded-xl border border-slate-200/80 bg-slate-50/50 px-3.5 py-2.5">
+            <div className="text-[10.5px] font-medium uppercase tracking-wider text-slate-500">{k}</div>
+            <div className="mt-0.5 text-lg font-semibold tabular-nums text-slate-900">{v}</div>
           </div>
         ))}
       </div>
+
       {plan.deco && (
-        <p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-          Con {D} m y {T} min de fondo se supera el límite sin descompresión de esta tabla ({plan.ndl} min a esa profundidad). El ascenso exige <b>{stopMin} min</b> de paradas en {plan.stops.length} niveles.
+        <p className="mb-3.5 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5 text-sm text-amber-900">
+          Con {D} m y {T} min de fondo se supera el límite sin descompresión de esta tabla ({plan.ndl} min a esa profundidad). El ascenso exige <b className="font-semibold">{stopMin} min</b> de paradas en {plan.stops.length} niveles.
         </p>
       )}
+
       {plan.ppo2 > 1.4 && (
-        <p className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          <b>PO₂ elevada:</b> {n2(plan.ppo2)} bar a {D} m supera el máximo de 1,4 bar (profundidad máxima operativa de esta mezcla: {Math.floor(plan.mod)} m).
+        <p className="mb-3.5 rounded-xl border border-red-200/80 bg-red-50/80 px-3.5 py-2.5 text-sm text-red-800">
+          <b className="font-semibold">PO₂ elevada:</b> {n2(plan.ppo2)} bar a {D} m supera el máximo de 1,4 bar (profundidad máxima operativa de esta mezcla: {Math.floor(plan.mod)} m).
         </p>
       )}
-      <div className="relative">
+
+      <div className="relative overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50/40 p-2">
         <svg
           ref={ref}
           viewBox={`0 0 ${W} ${H}`}
@@ -138,26 +146,49 @@ export default function DiveProfile({
         >
           <defs>
             <linearGradient id="dp-grad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#14b8c4" stopOpacity=".02" />
-              <stop offset="1" stopColor="#0ea5e9" stopOpacity=".38" />
+              <stop offset="0" stopColor="#0284c7" stopOpacity=".04" />
+              <stop offset="0.65" stopColor="#0d9488" stopOpacity=".14" />
+              <stop offset="1" stopColor="#0f766e" stopOpacity=".24" />
             </linearGradient>
           </defs>
-          <rect x={ml} y={mt} width={W - ml - mr} height={H - mt - mb} fill="currentColor" opacity=".04" rx="4" />
+
+          <rect x={ml} y={mt} width={W - ml - mr} height={H - mt - mb} fill="#ffffff" rx="6" />
+
           {yt.map((d) => (
             <g key={d}>
-              <line x1={ml} x2={W - mr} y1={y(d)} y2={y(d)} stroke="currentColor" opacity={d === 0 ? 0.45 : 0.16} strokeDasharray={d === 0 ? undefined : '3 4'} />
-              <text x={ml - 8} y={y(d) + 4} textAnchor="end" fontSize="11" fill="currentColor">{d}</text>
+              <line
+                x1={ml}
+                x2={W - mr}
+                y1={y(d)}
+                y2={y(d)}
+                stroke={d === 0 ? '#64748b' : '#cbd5e1'}
+                strokeWidth={d === 0 ? 1.2 : 1}
+                strokeDasharray={d === 0 ? undefined : '2 4'}
+              />
+              <text x={ml - 9} y={y(d) + 3.5} textAnchor="end" fontSize="10.5" fontWeight="500" fill="#64748b">
+                {d}
+              </text>
             </g>
           ))}
+
           {xt.map((m) => (
             <g key={m}>
-              <line x1={x(m)} x2={x(m)} y1={mt} y2={H - mb} stroke="currentColor" opacity=".08" />
-              <text x={x(m)} y={H - mb + 17} textAnchor="middle" fontSize="11" fill="currentColor">{m}</text>
+              <line x1={x(m)} x2={x(m)} y1={mt} y2={H - mb} stroke="#e2e8f0" strokeWidth="1" />
+              <text x={x(m)} y={H - mb + 17} textAnchor="middle" fontSize="10.5" fontWeight="500" fill="#64748b">
+                {m}
+              </text>
             </g>
           ))}
-          <text x={ml - 8} y={13} textAnchor="end" fontSize="11" fill="currentColor">m</text>
-          <text x={W - mr} y={H - 8} textAnchor="end" fontSize="11" fill="currentColor">tiempo (min)</text>
+
+          <text x={ml - 9} y={14} textAnchor="end" fontSize="10.5" fontWeight="600" fill="#475569">
+            m
+          </text>
+          <text x={W - mr} y={H - 7} textAnchor="end" fontSize="10.5" fontWeight="600" fill="#475569">
+            tiempo (min)
+          </text>
+
           <path d={area} fill="url(#dp-grad)" className="fade-in" />
+
           {plan.segs.map((s, i) => (
             <line
               key={i}
@@ -166,88 +197,104 @@ export default function DiveProfile({
               x2={x(s.t1)}
               y2={y(s.d1)}
               stroke={COLOR[s.kind]}
-              strokeWidth={s.kind === 'stop' || s.kind === 'safety' ? 7 : 3}
+              strokeWidth={s.kind === 'stop' || s.kind === 'safety' ? 6.5 : 2.75}
               strokeLinecap="round"
               pathLength={1}
               className="draw"
               style={{ animationDelay: `${i * 0.14}s` }}
             />
           ))}
-          <line x1={ml} x2={W - mr} y1={y(D)} y2={y(D)} stroke="#14b8c4" strokeDasharray="5 5" opacity=".55" />
-          <g transform={`translate(${ml + 8} ${y(D) - 24})`}>
-            <rect width="78" height="20" rx="10" fill="#0e8f99" />
-            <text x="39" y="14" textAnchor="middle" fontSize="11.5" fontWeight="600" fill="#fff">máx. {D} m</text>
+
+          <line x1={ml} x2={W - mr} y1={y(D)} y2={y(D)} stroke="#0f766e" strokeWidth="1.2" strokeDasharray="4 4" opacity=".65" />
+          <g transform={`translate(${W - mr - 86} ${y(D) - 23})`}>
+            <rect width="84" height="19" rx="6" fill="#0f172a" opacity=".9" />
+            <text x="42" y="13" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#f8fafc">
+              máx. {D} m
+            </text>
           </g>
+
           {plan.stops.length <= 7 &&
             plan.stops.map((s) => (
-              <text key={s.depth} x={x(s.start + s.min / 2)} y={y(s.depth) - 12} textAnchor="middle" fontSize="11" fontWeight="600" fill={plan.deco ? '#f59e0b' : '#34d399'}>
-                {s.depth} m · {s.min}′
-              </text>
+              <g key={s.depth} transform={`translate(${x(s.start + s.min / 2)} ${y(s.depth) - 18})`}>
+                <rect x="-32" y="-10" width="64" height="17" rx="5" fill="#fffbeb" stroke={plan.deco ? '#f59e0b' : '#10b981'} strokeWidth="1" />
+                <text x="0" y="2" textAnchor="middle" fontSize="10" fontWeight="600" fill={plan.deco ? '#b45309' : '#047857'}>
+                  {s.depth}m · {s.min}′
+                </text>
+              </g>
             ))}
+
           {tip && (
             <g pointerEvents="none">
-              <line x1={tip.px} x2={tip.px} y1={mt} y2={H - mb} stroke="currentColor" opacity=".45" strokeDasharray="3 3" />
-              <circle cx={tip.px} cy={tip.py} r="7" fill={tip.color} opacity=".25" />
-              <circle cx={tip.px} cy={tip.py} r="4.5" fill={tip.color} stroke="#fff" strokeWidth="2" />
+              <line x1={tip.px} x2={tip.px} y1={mt} y2={H - mb} stroke="#334155" strokeWidth="1.2" strokeDasharray="3 3" opacity=".6" />
+              <circle cx={tip.px} cy={tip.py} r="7.5" fill={tip.color} opacity=".2" />
+              <circle cx={tip.px} cy={tip.py} r="4.2" fill={tip.color} stroke="#ffffff" strokeWidth="2" />
             </g>
           )}
         </svg>
+
         {tip && (
           <div
-            className="pointer-events-none absolute z-10 w-56 rounded-xl border bg-[var(--card-solid)] p-3 text-xs shadow-xl"
-            style={{ left: `${tip.left}%`, top: `${tip.top}%`, transform: `translate(${tip.left > 62 ? 'calc(-100% - 14px)' : '14px'}, ${tip.top > 55 ? '-105%' : '12px'})` }}
+            className="pointer-events-none absolute z-10 w-60 rounded-xl border border-slate-200 bg-white/95 p-3 text-xs shadow-lg backdrop-blur-xs"
+            style={{
+              left: `${tip.left}%`,
+              top: `${tip.top}%`,
+              transform: `translate(${tip.left > 62 ? 'calc(-100% - 14px)' : '14px'}, ${tip.top > 55 ? '-105%' : '12px'})`,
+            }}
           >
-            <div className="mb-2 flex items-center gap-2 font-semibold text-navy">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: tip.color }} />
-              {tip.title}
+            <div className="mb-2 flex items-center gap-2 border-b border-slate-100 pb-1.5 font-semibold text-slate-900">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: tip.color }} />
+              <span className="truncate">{tip.title}</span>
             </div>
-            <dl className="space-y-1">
+            <dl className="space-y-1 tabular-nums">
               {tip.rows.map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3">
                   <dt className="text-slate-500">{k}</dt>
-                  <dd className="font-medium">{v}</dd>
+                  <dd className="font-medium text-slate-800">{v}</dd>
                 </div>
               ))}
             </dl>
           </div>
         )}
       </div>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-600">
         {(Object.keys(NAME) as Seg['kind'][])
           .filter((k) => k !== (plan.deco ? 'safety' : 'stop'))
           .map((k) => (
-            <span key={k} className="flex items-center gap-1.5">
-              <span className="h-2 w-4 rounded-full" style={{ background: COLOR[k] }} />
+            <span key={k} className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-3.5 rounded-full" style={{ background: COLOR[k] }} />
               {NAME[k]}
             </span>
           ))}
       </div>
+
       {plan.stops.length > 0 && (
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-100">
+        <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200/80">
+          <table className="w-full text-left text-sm tabular-nums">
+            <thead className="border-b border-slate-200/80 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="p-2">{plan.deco ? 'Parada de descompresión' : 'Parada de seguridad'}</th>
-                <th>Duración</th>
-                <th>Inicio</th>
-                <th>Fin</th>
+                <th className="px-3 py-2 font-medium">{plan.deco ? 'Parada de descompresión' : 'Parada de seguridad'}</th>
+                <th className="px-3 py-2 font-medium">Duración</th>
+                <th className="px-3 py-2 font-medium">Inicio</th>
+                <th className="px-3 py-2 font-medium">Fin</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100 text-slate-700">
               {plan.stops.map((s) => (
-                <tr key={s.depth} className="border-t">
-                  <td className="p-2 font-medium">{s.depth} m</td>
-                  <td>{s.min} min</td>
-                  <td>{fmt(s.start)}</td>
-                  <td>{fmt(s.start + s.min)}</td>
+                <tr key={s.depth} className="hover:bg-slate-50/60">
+                  <td className="px-3 py-2 font-semibold text-slate-900">{s.depth} m</td>
+                  <td className="px-3 py-2">{s.min} min</td>
+                  <td className="px-3 py-2">{fmt(s.start)}</td>
+                  <td className="px-3 py-2">{fmt(s.start + s.min)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      <p className="mt-3 text-xs text-slate-500">
-        Cálculo orientativo con tablas US Navy (D-BC-01, buceo con aire), ascenso a 9 m/min, mezcla {fo2 === 0.21 ? 'aire' : `EANx ${Math.round(fo2 * 100)}`}. Considera el tiempo registrado como tiempo de fondo (desde que sales de la superficie hasta que empiezas a subir) y una primera inmersión del día, sin nitrógeno residual. <b>No es el registro de tu ordenador ni sirve para planificar inmersiones</b>: usa siempre tus tablas oficiales o tu ordenador.
+
+      <p className="mt-3.5 text-xs leading-relaxed text-slate-500">
+        Cálculo orientativo con tablas US Navy (D-BC-01, buceo con aire), ascenso a 9 m/min, mezcla {fo2 === 0.21 ? 'aire' : `EANx ${Math.round(fo2 * 100)}`}. Considera el tiempo registrado como tiempo de fondo (desde que sales de la superficie hasta que empiezas a subir) y una primera inmersión del día, sin nitrógeno residual. <b className="font-medium text-slate-700">No es el registro de tu ordenador ni sirve para planificar inmersiones</b>: usa siempre tus tablas oficiales o tu ordenador.
       </p>
     </section>
   )
