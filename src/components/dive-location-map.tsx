@@ -45,7 +45,7 @@ export default function DiveLocationMap({
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const containerRef = useRef<HTMLDivElement | null>(null)
 
-  const [zoom, setZoom] = useState<number>(14)
+  const [zoom, setZoom] = useState<number>(15)
   const [center, setCenter] = useState<{ lat: number; lon: number }>({
     lat: coords.lat,
     lon: coords.lon,
@@ -223,7 +223,6 @@ export default function DiveLocationMap({
       const worldX = centerWorld.x - rect.width / 2 + clickX
       const worldY = centerWorld.y - rect.height / 2 + clickY
       const clickedLatLon = worldPixelToLatLon(worldX, worldY, zoom)
-      setCenter(clickedLatLon)
       onSelectCoords(clickedLatLon.lat, clickedLatLon.lon)
     }
   }
@@ -277,9 +276,9 @@ export default function DiveLocationMap({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--tint)]/50 px-4 py-2 text-xs text-[var(--muted)]">
-        <span>{hintText ?? `${coords.lat.toFixed(5)}, ${coords.lon.toFixed(5)}`}</span>
+        <span>{hintText ?? `${coords.lat.toFixed(6)}, ${coords.lon.toFixed(6)}`}</span>
         <a
-          href={`https://www.openstreetmap.org/?mlat=${coords.lat}&mlon=${coords.lon}#map=15/${coords.lat}/${coords.lon}`}
+          href={`https://www.openstreetmap.org/?mlat=${coords.lat}&mlon=${coords.lon}#map=16/${coords.lat}/${coords.lon}`}
           target="_blank"
           rel="noopener noreferrer"
           className="font-semibold text-[var(--accent-strong)] hover:underline"
@@ -293,15 +292,15 @@ export default function DiveLocationMap({
 
 const detailLabels = {
   ca: {
-    title: 'Ubicació de la immersió',
+    title: 'Ubicació guardada de la immersió',
     openOsm: 'Obrir a OpenStreetMap',
   },
   es: {
-    title: 'Ubicación de la inmersión',
+    title: 'Ubicación guardada de la inmersión',
     openOsm: 'Abrir en OpenStreetMap',
   },
   en: {
-    title: 'Dive location',
+    title: 'Saved dive location',
     openOsm: 'Open in OpenStreetMap',
   },
 }
@@ -319,26 +318,31 @@ export function DiveDetailMap({
 }) {
   const t = detailLabels[language] || detailLabels.ca
 
-  const initialCoords: DiveMapCoords | null =
-    latitude != null &&
-    longitude != null &&
+  const hasSavedCoords =
+    latitude !== null &&
+    latitude !== undefined &&
+    String(latitude).trim() !== '' &&
+    longitude !== null &&
+    longitude !== undefined &&
+    String(longitude).trim() !== '' &&
     !Number.isNaN(Number(latitude)) &&
     !Number.isNaN(Number(longitude))
-      ? {
-          lat: Number(latitude),
-          lon: Number(longitude),
-          label: site || undefined,
-        }
-      : null
 
-  const [coords, setCoords] = useState<DiveMapCoords | null>(initialCoords)
+  const savedCoords: DiveMapCoords | null = hasSavedCoords
+    ? {
+        lat: Number(latitude),
+        lon: Number(longitude),
+        label: site || undefined,
+      }
+    : null
+
+  const [fallbackCoords, setFallbackCoords] = useState<DiveMapCoords | null>(null)
 
   useEffect(() => {
-    if (initialCoords) {
-      setCoords(initialCoords)
+    if (savedCoords || !site || !site.trim()) {
+      setFallbackCoords(null)
       return
     }
-    if (!site || !site.trim()) return
 
     let active = true
     const run = async () => {
@@ -355,7 +359,7 @@ export function DiveDetailMap({
           const lat = Number(data[0].lat)
           const lon = Number(data[0].lon)
           if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
-            setCoords({ lat, lon, label: site })
+            setFallbackCoords({ lat, lon, label: site })
           }
         }
       } catch {
@@ -366,23 +370,24 @@ export function DiveDetailMap({
     return () => {
       active = false
     }
-  }, [latitude, longitude, site])
+  }, [savedCoords, site])
 
-  if (!coords) return null
+  const activeCoords = savedCoords ?? fallbackCoords
+  if (!activeCoords) return null
 
   return (
     <div className="overflow-hidden rounded-[1.4rem] border border-[var(--line)] bg-[var(--card-solid)]/80">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] px-4 py-3 text-xs">
         <div className="min-w-0">
           <span className="font-semibold text-[var(--accent-strong)]">{t.title}: </span>
-          <span className="text-[var(--fg)]">{coords.label || site}</span>
+          <span className="text-[var(--fg)]">{activeCoords.label || site}</span>
         </div>
         <span className="font-mono text-[var(--muted)]">
-          {coords.lat.toFixed(5)}, {coords.lon.toFixed(5)}
+          {activeCoords.lat.toFixed(6)}, {activeCoords.lon.toFixed(6)}
         </span>
       </div>
       <DiveLocationMap
-        coords={coords}
+        coords={activeCoords}
         interactive={false}
         openOsmLabel={t.openOsm}
       />
