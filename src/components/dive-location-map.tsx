@@ -62,7 +62,7 @@ export default function DiveLocationMap({
   })
   const [dragging, setDragging] = useState(false)
   const [moved, setMoved] = useState(false)
-  const [, setAnimTick] = useState(0)
+  const [centeringTick, setCenteringTick] = useState(0)
 
   const currentCenterRef = useRef<{ lat: number; lon: number }>({
     lat: coords.lat,
@@ -79,13 +79,11 @@ export default function DiveLocationMap({
     lon: coords.lon,
   })
 
-  // Inicia un paneo suave cuando cambian las coordenadas de entrada
   useEffect(() => {
     targetCenterRef.current = { lat: coords.lat, lon: coords.lon }
-    setAnimTick((t) => (t + 1) % 1000000)
+    setCenteringTick((t) => (t + 1) % 1000000)
   }, [coords.lat, coords.lon])
 
-  // Redimensionado fluido del contenedor
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
@@ -104,7 +102,6 @@ export default function DiveLocationMap({
     return () => observer.disconnect()
   }, [])
 
-  // Bucle suave para paneo hacia targetCenterRef y fade-in de teselas
   useEffect(() => {
     if (dragging) return
     let rafId = 0
@@ -117,9 +114,9 @@ export default function DiveLocationMap({
       const dLat = tgt.lat - cur.lat
       const dLon = tgt.lon - cur.lon
 
-      if (Math.abs(dLat) > 1e-7 || Math.abs(dLon) > 1e-7) {
-        cur.lat += dLat * 0.2
-        cur.lon += dLon * 0.2
+      if (Math.abs(dLat) > 1e-6 || Math.abs(dLon) > 1e-6) {
+        cur.lat += dLat * 0.22
+        cur.lon += dLon * 0.22
         activeAnim = true
       } else {
         cur.lat = tgt.lat
@@ -142,9 +139,8 @@ export default function DiveLocationMap({
 
     rafId = requestAnimationFrame(step)
     return () => cancelAnimationFrame(rafId)
-  }, [dragging, coords.lat, coords.lon, zoom])
+  }, [dragging, coords.lat, coords.lon, zoom, centeringTick])
 
-  // Dibujo en canvas
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -192,7 +188,7 @@ export default function DiveLocationMap({
           const newEntry: TileEntry = { img, loadedAt: null }
           img.onload = () => {
             newEntry.loadedAt = performance.now()
-            setAnimTick((t) => (t + 1) % 1000000)
+            setCenteringTick((t) => (t + 1) % 1000000)
           }
           img.src = `https://tile.openstreetmap.org/${zoom}/${wrappedTx}/${ty}.png`
           tileStore.set(key, newEntry)
@@ -344,7 +340,7 @@ export default function DiveLocationMap({
             aria-label="Center"
             onClick={() => {
               targetCenterRef.current = { lat: coords.lat, lon: coords.lon }
-              setAnimTick((t) => (t + 1) % 1000000)
+              setCenteringTick((t) => (t + 1) % 1000000)
             }}
             className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--card-solid)]/95 text-xs font-bold text-[var(--fg)] shadow-md transition duration-150 hover:border-[var(--accent-strong)] active:scale-95"
           >
